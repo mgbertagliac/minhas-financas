@@ -136,6 +136,15 @@ const DB = (() => {
     fim          TEXT,                   -- AAAA-MM (opcional)
     ativo        INTEGER NOT NULL DEFAULT 1
   );
+  -- Ajuste de saldo: acerta o saldo da conta com o do banco sem virar receita/despesa
+  CREATE TABLE IF NOT EXISTS ajustes_saldo (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    conta_id   INTEGER NOT NULL,
+    data       TEXT NOT NULL,
+    valor      REAL NOT NULL,          -- + aumenta / − diminui o saldo
+    saldo_banco REAL,                  -- saldo informado na hora do ajuste
+    observacao TEXT
+  );
   CREATE TABLE IF NOT EXISTS assinatura_meses (
     assinatura_id INTEGER NOT NULL,
     competencia   TEXT NOT NULL,         -- AAAA-MM já lançado
@@ -450,7 +459,8 @@ const DB = (() => {
     // lançado sozinho (salário, benefício, fixo em conta) só mexe no saldo depois de você confirmar
     add('lancamentos', 'pendente', 'INTEGER NOT NULL DEFAULT 0');
     add('parcelas', 'pendente', 'INTEGER NOT NULL DEFAULT 0');
-    add('lancamentos', 'de_quem', 'TEXT');   // receita a receber: quem vai pagar
+    add('lancamentos', 'de_quem', 'TEXT');
+    add('lancamentos', 'fixo_ref', 'TEXT');   // competência + dados do fixo quando foi lançado (para atualizar o que está a confirmar)   // receita a receber: quem vai pagar
     if (!db.exec("SELECT 1 FROM config WHERE chave='mig.pendentes'")[0]) {
       db.run("INSERT OR REPLACE INTO config(chave, valor) VALUES ('mig.pendentes', '1')");
       // o que foi lançado sozinho neste mês e ainda não passou pela sua confirmação volta a ficar "a confirmar"
