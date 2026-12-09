@@ -1161,6 +1161,23 @@ tr.imp-parecido td{background:#fffaf0}
 @keyframes acPisca{50%{box-shadow:0 0 0 4px rgba(142,205,242,.55)}}
 .ac-bio-dica:empty{display:none}
 
+/* rodapé das janelas sem cortar botões */
+.modal-footer{min-width:0}
+.modal-footer .btn{white-space:nowrap}
+.modal-footer.rod-compacto .btn:not([type=submit]):not([data-bs-dismiss]):has(> i.bi){flex:0 0 auto!important;font-size:0!important;gap:0;padding-left:14px!important;padding-right:14px!important;min-width:46px}
+.modal-footer.rod-compacto .btn:not([type=submit]):not([data-bs-dismiss]):has(> i.bi) i.bi{font-size:1.15rem;margin:0!important}
+.modal-footer.rod-compacto .btn:not([type=submit]):not([data-bs-dismiss]) .d-none, .modal-footer.rod-compacto .btn:not([type=submit]):not([data-bs-dismiss]) span{display:none}
+.modal-footer.rod-quebra{flex-wrap:wrap}
+.modal-footer.rod-quebra .btn[type=submit]{flex:1 1 100%;order:9}
+.modal-footer.rod-quebra .btn:not([type=submit]){flex:1 1 auto}
+
+/* revisão geral das janelas */
+.modal-body .form-select{text-overflow:ellipsis}
+.cel-ipva .form-select{padding:4px 16px 4px 6px;background-position:right 3px center;background-size:10px;font-size:.85rem;min-height:34px;text-align:left!important}
+.grade-ipva{grid-template-columns:repeat(auto-fill,minmax(62px,1fr))}
+.seg-cats{overflow:hidden}.seg-cats .btn{min-width:0;padding-left:6px;padding-right:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seg-cats .btn{font-size:.85rem}.seg-cats .btn small{font-size:.75em}
+
 </style>
 </head>
 <body>
@@ -1181,7 +1198,7 @@ tr.imp-parecido td{background:#fffaf0}
     <div class="container-fluid px-3 px-xl-4 gap-1">
       <a href="#" class="navbar-brand d-flex align-items-center gap-2 me-0 marca-topo" data-acao="ir" data-id="painel" title="Voltar ao início">
         <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAYAAABS3GwHAAADdElEQVR4Xu3dwW3cVhRAUctIAVpooQrSSrZpIJ0EXhjuxA1km1bSjAIFGEDxwpYlku+T95y1xCGH7/LPCJzR3f3D49MHiPoYPW74jwBIEwBpAiBNAKQJgDQBkCYA0gRAmgBIEwBpAiBNAKQJgDQBkCYA0gRAmgBIEwBpAiBNAKQJgDQBkCYA0gRAmgBIEwBpAiBNAKQJgDQBkCYA0gRAmgBIEwBpAiBNAKQJgDQBkCYA0gRAmgBIEwBpAiBNAKQJgDQBkCYA0gRAmgBIEwBpAiBNAKQJgDQBkCYA0n5Z9eg//f3PqrvGG33+7dc3/uZ+7u4fHp/22/zPM/jXt1IIS70EMvwNK53nJVaAlZ4QjjW9Giy1AsDRxgNw9W+bPv+jAUwfPGuYnIPRAGDaWACT1bOeqXkYCwBWIADSBECaAEgTAGkCIE0ApAmAtCXuBoUpVgDSBECaAEgTAGkCIE0ApAmANAGQJgDSBECaAEgTAGkCIE0ApI39f4Cp74FhXRNflGsFIE0ApAmANAGQJgDSBECaAEgTAGkCIE0ApAmAtLF7gVjLn3/98d0d+vL717V2eCMCiPvR4N/cfu5qIQgg6rWD/62rheA9QNBbh/+lLbaxgtOsABP3ir/Xip952HJwn7d19pdEp1gBzjj8z1bb7y2H/9v3Bmd1igB4vz2G/woRCIA0AQTsefU/+yogANIEcHFHXP3PvAoIgDQBkCYA0gRAmgBIEwBpAiDtFAGseFfla6yw30ferXnkY23lNLdDrzBMXM8pVgDe54gr8xGPsQcBkCaAiD2v0Htue28CCNljUPfY5pEEELPlwG65rSkCCNpicLfYxgpO82dQtnUb4J/9vMBVBv9GAHGvDeFqgy8A/ueqA/4j3gOQJgDSBECaAEgTAGljAaz2xbHMmpqHsQBgBaMBTFXPWibnYDSAZ5MHz7zp8z8eAEy6u394fJrcgZd87rdj+sp/s9QKsMqTwr5WOs9LrQBWg2tbafBvlg0AjrDUSyA4mgBIEwBpAiBNAKQJgDQBkCYA0gRAmgBIEwBpAiBNAKQJgDQBkCYA0gRAmgBIEwBpAiBNAKQJgDQBkCYA0gRAmgBIEwBpAiBNAKQJgDQBkCYA0gRAmgBIEwBpAiBNAKQJgDQBkCYA0gRAmgBIEwBpAiBNAKQJgDQBkCYA0v4Fknx7Kvve7GMAAAAASUVORK5CYII=" alt="" width="30" height="30" class="rounded flex-none">
-        <span class="fw-bold text-truncate">Minhas Finanças</span> <small class="text-white-50 fw-normal versao-app" style="font-size:.7rem">v3.2.1 · atualizado 09/12 15:04</small>
+        <span class="fw-bold text-truncate">Minhas Finanças</span> <small class="text-white-50 fw-normal versao-app" style="font-size:.7rem">v3.2.1 · atualizado 09/12 15:48</small>
       </a>
       <div class="seletor-mes d-flex align-items-center" id="seletorMes">
         <button class="btn btn-sm btn-link text-white" data-acao="mesAnterior" aria-label="Mês anterior"><i class="bi bi-chevron-left"></i></button>
@@ -2522,7 +2539,7 @@ function formaPadrao() {
   const f = DB.valor("SELECT forma FROM lancamentos WHERE tipo='D' AND importacao_id IS NULL AND assinatura_id IS NULL AND forma NOT IN ('beneficio') ORDER BY id DESC LIMIT 1");
   return f || (cartoes().length ? 'credito' : 'pix');
 }
-const opcoesContas = (sel, filtro) => `<option value="">— sem conta —</option>` + contas(sel).filter(filtro || (() => true)).map(a => `<option value="${a.id}" ${a.id == sel ? 'selected' : ''}>${esc(nomeContaCompleto(a))}${marcaArq(a)}</option>`).join('');
+const opcoesContas = (sel, filtro) => `<option value="">— sem conta —</option>` + contas(sel).filter(filtro || (() => true)).map(a => `<option value="${a.id}" ${a.id == sel ? 'selected' : ''}>${esc(nomeContaCurto(a))}${marcaArq(a)}</option>`).join('');
 const opcoesCartoes = sel => cartoes(sel).map(c => `<option value="${c.id}" ${c.id == sel ? 'selected' : ''}>${esc(c.nome)}${c.final4 ? ' •••• ' + esc(c.final4) : ''}${marcaArq(c)}</option>`).join('');
 
 /* campos de taxa/câmbio (usados no lançamento e na assinatura) */
@@ -2852,7 +2869,7 @@ function abrirLancamento(id, padrao = {}) {
       if (f.conta_id.dataset.grupo !== grupo) {
         const atualC = f.conta_id.value || f.conta_id.dataset.sel;
         const lista = contas(atualC).filter(a => fo === 'beneficio' ? a.tipo === 'Benefício' && (beneficioServe(a, catNomeB) || (travadoB && String(a.id) === String(atualC))) : a.tipo !== 'Benefício');
-        f.conta_id.innerHTML = (fo === 'beneficio' && !lista.length ? '<option value="">Cadastre o cartão benefício em Contas</option>' : '<option value="">— sem conta —</option>') + lista.map(a => `<option value="${a.id}">${esc(nomeContaCompleto(a))}${marcaArq(a)}</option>`).join('');
+        f.conta_id.innerHTML = (fo === 'beneficio' && !lista.length ? '<option value="">Cadastre o cartão benefício em Contas</option>' : '<option value="">— sem conta —</option>') + lista.map(a => `<option value="${a.id}">${esc(nomeContaCurto(a))}${marcaArq(a)}</option>`).join('');
         f.conta_id.value = lista.some(a => String(a.id) === String(atualC)) ? atualC : (lista[0]?.id ?? '');
         f.conta_id.dataset.grupo = grupo;
         f.querySelector('.lbl-conta').textContent = fo === 'beneficio' ? 'Cartão benefício' : 'Conta';
@@ -3369,8 +3386,8 @@ function renegociarFatura() {
   const opFat = [0, 1, 2].map(i => addM(primeiraFat, i));
   const corpo = `<p class="mb-3">Fatura de <b>${rotMesLongo(f.k)}</b> · ${esc(c.nome)}<br>Saldo em aberto a renegociar: <b>${dinheiro(f.resta)}</b></p>
   <div class="row g-3">
-    <div class="col-6"><label class="form-label">Entrada (R$)</label>${campoM('dinheiro', 'entrada', 0)}</div>
-    <div class="col-6"><label class="form-label">Entrada paga com</label><select class="form-select" name="conta_entrada">${opcoesContas(contaPadrao())}</select></div>
+    <div class="col-12 col-sm-6"><label class="form-label">Entrada (R$)</label>${campoM('dinheiro', 'entrada', 0)}</div>
+    <div class="col-12"><label class="form-label">Entrada paga com</label><select class="form-select" name="conta_entrada">${opcoesContas(contaPadrao())}</select></div>
     <div class="col-4"><label class="form-label">Parcelas</label>${campoM('int', 'parcelas', 6, 'data-min="1" data-max="72" maxlength="2"')}</div>
     <div class="col-4"><label class="form-label">Juros % a.m.</label>${campoM('pct', 'juros', 7.99)}</div>
     <div class="col-4"><label class="form-label">IOF/tarifas R$</label>${campoM('dinheiro', 'encargos', 0)}</div>
@@ -3378,7 +3395,7 @@ function renegociarFatura() {
       <option value="cartao">Nas próximas faturas deste cartão</option><option value="conta">Por boleto / débito em conta</option></select></div>
     <div class="col-12 d-cartao"><label class="form-label">1ª parcela na fatura de</label><select class="form-select" name="prim_fatura">${opFat.map(k => `<option value="${k}">${rotMes(k)} (vence ${rotData(vencimento(c, k))})</option>`).join('')}</select></div>
     <div class="col-6 d-conta d-none"><label class="form-label">Vencimento da 1ª</label><input class="form-control" name="prim_data" type="date" value="${vencimento(c, primeiraFat)}"></div>
-    <div class="col-6 d-conta d-none"><label class="form-label">Debitar da conta</label><select class="form-select" name="conta_id">${opcoesContas(contaPadrao())}</select></div>
+    <div class="col-12 col-sm-6 d-conta d-none"><label class="form-label">Debitar da conta</label><select class="form-select" name="conta_id">${opcoesContas(contaPadrao())}</select></div>
     <div class="col-12"><label class="form-label">Observação / protocolo (opcional)</label><input class="form-control" name="observacao" maxlength="200"></div>
   </div>
   <div class="previa mt-3" id="previa"></div><div class="text-danger small mt-2" id="erro"></div>
@@ -3553,6 +3570,7 @@ function seloBanco(nome, tamanho = 38) {
 }
 const iconeConta = t => t === 'Carteira' ? 'bi-cash-coin' : t === 'Benefício' ? 'bi-basket2' : t === 'Conta salário' ? 'bi-briefcase' : 'bi-bank';
 const rotTipoConta = t => t === 'Carteira' ? 'Carteira (dinheiro)' : t === 'Benefício' ? 'Cartão benefício (VR, VA…)' : t;
+const nomeContaCurto = a => { if (a.tipo === 'Carteira') return `${a.nome} (dinheiro)`; const comBanco = a.banco && !normTxt(a.nome).includes(normTxt(a.banco)) ? `${a.nome} · ${a.banco}` : a.nome; return comBanco.length <= 28 ? comBanco : a.nome; };   // nome do banco só se couber
 const nomeContaCompleto = a => a.tipo === 'Carteira' ? `${a.nome} (dinheiro)` : a.tipo === 'Benefício' ? `${a.nome} · benefício` : `${a.nome}${a.banco && !normTxt(a.nome).includes(normTxt(a.banco)) ? ' · ' + a.banco : ''} · ${a.tipo}`;
 
 function telaContas() {
@@ -4100,7 +4118,7 @@ function telaAssinaturas() {
 }
 
 /* ---------- salário / renda fixa com holerite ---------- */
-const linhaHolerite = (t, it = {}) => `<div class="row g-2 mb-2 item-hol" data-t="${t}"><div class="col-7"><input class="form-control" name="hol_nome" maxlength="50" list="${t === 'P' ? 'listaProv' : 'listaDesc'}" placeholder="${t === 'P' ? 'Ex.: Adicional noturno' : 'Ex.: INSS, IRRF, plano de saúde'}" value="${esc(it.nome || '')}"></div><div class="col-4">${campoM('dinheiro', 'hol_valor', it.valor ?? '')}</div><div class="col-1 d-flex"><button type="button" class="btn btn-outline-danger btn-sm w-100 px-0 rem-hol" aria-label="Remover">×</button></div></div>`;
+const linhaHolerite = (t, it = {}) => `<div class="row g-2 mb-2 item-hol" data-t="${t}"><div class="col-12 col-sm-7 hol-nome"><input class="form-control" name="hol_nome" maxlength="50" list="${t === 'P' ? 'listaProv' : 'listaDesc'}" placeholder="${t === 'P' ? 'Ex.: Adicional noturno' : 'Ex.: INSS, IRRF, plano de saúde'}" value="${esc(it.nome || '')}"></div><div class="col-10 col-sm-4 hol-val">${campoM('dinheiro', 'hol_valor', it.valor ?? '')}</div><div class="col-2 col-sm-1 d-flex"><button type="button" class="btn btn-outline-danger btn-sm w-100 px-0 rem-hol" aria-label="Remover">×</button></div></div>`;
 function abrirSalario(id, padrao = {}) {
   const ac = contas();
   const a = id ? DB.um('SELECT * FROM assinaturas WHERE id=?', [id]) : Object.assign({ descricao: 'Salário', fonte: '', valor: '', bruto: '', conta_id: (ac.find(x => x.tipo === 'Conta salário') || ac.find(x => x.tipo !== 'Carteira' && x.tipo !== 'Benefício') || {}).id, dia: 5, dia_util: 1, categoria_id: catId('Salário'), inicio: ym(HOJE), fim: null, ativo: 1, holerite: JSON.stringify([{ t: 'D', nome: 'INSS', valor: '' }, { t: 'D', nome: 'IRRF', valor: '' }]) }, padrao);
@@ -4142,7 +4160,7 @@ function abrirSalario(id, padrao = {}) {
     <div class="col-12 f-vale"><label class="form-label">Cartão benefício (VA/VR)</label><select class="form-select" name="vale_id">${opcoesContas(ehVale ? a.conta_id : '', x => x.tipo === 'Benefício')}</select>
       <div class="mini mt-1">Cada vale tem saldo independente. Não está na lista? <a href="#" data-acao="novoCartaoBeneficio">Cadastre o cartão benefício</a>.</div></div>
     <div class="col-12 f-dinheiro"><div class="mini">O valor entra na <b>Carteira (dinheiro)</b>${ac.some(x => x.tipo === 'Carteira') ? '' : ', que será criada automaticamente'}.</div></div>
-    <div class="col-6"><label class="form-label">Quando recebe</label><select class="form-select" name="dia_util"><option value="1" ${a.dia_util ? 'selected' : ''}>Nº dia útil do mês</option><option value="0" ${a.dia_util ? '' : 'selected'}>Dia fixo do mês</option></select></div>
+    <div class="col-6"><label class="form-label">Quando recebe</label><select class="form-select" name="dia_util"><option value="1" ${a.dia_util ? 'selected' : ''}>Dia útil</option><option value="0" ${a.dia_util ? '' : 'selected'}>Dia fixo</option></select></div>
     <div class="col-6"><label class="form-label lbl-dia">${a.dia_util ? 'Qual dia útil' : 'Dia'}</label>${campoM('int', 'dia', a.dia, 'data-min="1" data-max="31" maxlength="2"')}</div>
     <div class="col-6"><label class="form-label">Começa em</label><input class="form-control" name="inicio" type="month" value="${a.inicio}"></div>
     <div class="col-6"><label class="form-label">Termina em (opcional)</label><input class="form-control" name="fim" type="month" value="${a.fim || ''}"></div>
@@ -4341,7 +4359,7 @@ function abrirAssinatura(id, padrao = {}) {
       if (f.conta_id.dataset.grupo !== grupo) {
         const atualC = f.conta_id.value || f.conta_id.dataset.sel;
         const lista = contas(atualC).filter(x => grupo === 'b' ? x.tipo === 'Benefício' : x.tipo !== 'Benefício');
-        f.conta_id.innerHTML = '<option value="">— sem conta —</option>' + lista.map(x => `<option value="${x.id}">${esc(nomeContaCompleto(x))}${marcaArq(x)}</option>`).join('');
+        f.conta_id.innerHTML = '<option value="">— sem conta —</option>' + lista.map(x => `<option value="${x.id}">${esc(nomeContaCurto(x))}${marcaArq(x)}</option>`).join('');
         f.conta_id.value = lista.some(x => String(x.id) === String(atualC)) ? atualC : (lista[0]?.id ?? '');
         f.conta_id.dataset.grupo = grupo; f.querySelector('.lbl-conta').textContent = grupo === 'b' ? 'Cartão benefício' : 'Conta';
       }
@@ -4827,14 +4845,14 @@ function abrirIpvaLic(bemId) {
   const anoIpva = Number(HOJE.slice(0, 4)) + 1;
   const corpo = `<div class="row g-3">
     <div class="col-12"><label class="form-label">Placa</label>${campoPlaca(b.placa)}<div class="mini mt-1 final-lido"></div></div>
-    <div class="col-6"><label class="form-label">Pagar com</label><select class="form-select" name="forma"><option value="transferencia">Boleto / Pix / débito em conta</option>${cartoes().length ? '<option value="credito">Cartão de crédito</option>' : ''}</select></div>
+    <div class="col-12 col-sm-6"><label class="form-label">Pagar com</label><select class="form-select" name="forma"><option value="transferencia">Boleto, Pix ou débito</option>${cartoes().length ? '<option value="credito">Cartão de crédito</option>' : ''}</select></div>
     <div class="col-12 f-conta-ipva"><label class="form-label">Conta</label><select class="form-select" name="conta_id">${opcoesContas(ipva?.conta_id || contaPadrao(), x => x.tipo !== 'Benefício')}</select></div>
     <div class="col-12 f-cartao-ipva"><label class="form-label">Cartão</label><select class="form-select" name="cartao_id">${opcoesCartoes(ipva?.cartao_id || cartaoPadrao())}</select></div>
     <div class="col-12"><div class="painel p-3"><div class="fw-semibold mb-2"><i class="bi bi-bank2 me-1"></i>IPVA ${anoIpva}</div>
       <div class="row g-2"><div class="col-sm-6"><label class="form-label">Valor do IPVA (cheio)</label>${campoM('dinheiro', 'ipva_valor', ipva ? (ipva.parcelas_ano === 1 && ipva.mes === 1 ? r2(ipva.valor / 0.97) : ipva.valor) : '')}</div>
-      <div class="col-sm-6"><label class="form-label">Como vai pagar</label><select class="form-select" name="ipva_modo">
-        <option value="jan">À vista em janeiro (3% de desconto)</option><option value="fev">À vista em fevereiro (sem desconto)</option>
-        <option value="3">Parcelado em 3x (jan a mar)</option><option value="4">Parcelado em 4x (jan a abr)</option><option value="5">Parcelado em 5x (jan a mai)</option><option value="nao">Não pago IPVA (isento)</option></select></div></div>
+      <div class="col-12"><label class="form-label">Como vai pagar</label><select class="form-select" name="ipva_modo">
+        <option value="jan">À vista em jan (−3%)</option><option value="fev">À vista em fev</option>
+        <option value="3">3x (jan a mar)</option><option value="4">4x (jan a abr)</option><option value="5">5x (jan a mai)</option><option value="nao">Isento (não pago)</option></select></div></div>
       <div class="mini mt-2">O número de parcelas permitido depende do valor do imposto (em UFESP); confira na Sefaz-SP. Datas do calendário 2027 (Decreto nº 70.960/2026).</div></div></div>
     <div class="col-12"><div class="painel p-3"><div class="fw-semibold mb-2"><i class="bi bi-file-earmark-check me-1"></i>Licenciamento</div>
       <div class="row g-2"><div class="col-sm-6"><label class="form-label">Taxa</label>${campoM('dinheiro', 'lic_valor', lic ? lic.valor : 174.08)}<div class="mini mt-1">R$ 174,08 é o valor de 2026; ajuste quando sair o do ano.</div></div>
@@ -6220,6 +6238,22 @@ function enfeitarSelectsCategoria(raiz) {
   });
 }
 document.addEventListener('shown.bs.modal', e => enfeitarSelectsCategoria(e.target));
+// rodapé das janelas: se os botões não couberem, os secundários (Excluir, Arquivar…) viram só ícone; se ainda não couber, quebra em 2 linhas
+function ajustarRodape(ft) {
+  if (!ft || !ft.offsetParent) return;
+  ft.classList.remove('rod-compacto', 'rod-quebra');
+  const secund = [...ft.querySelectorAll('.btn')].filter(b => b.type !== 'submit' && !b.matches('[data-bs-dismiss]') && b.querySelector('i.bi'));
+  secund.forEach(b => { const t = b.textContent.trim(); if (t && !b.title) b.title = t; if (t && !b.getAttribute('aria-label')) b.setAttribute('aria-label', t); });
+  const cabe = () => ft.scrollWidth <= ft.clientWidth + 1 && [...ft.children].every(c => c.getBoundingClientRect().right <= ft.getBoundingClientRect().right + 1 && c.getBoundingClientRect().left >= ft.getBoundingClientRect().left - 1);
+  if (cabe()) return;
+  if (secund.length) { ft.classList.add('rod-compacto'); if (cabe()) return; }
+  ft.classList.add('rod-quebra');
+}
+const ajustarRodapes = () => document.querySelectorAll('.modal.show .modal-footer').forEach(ajustarRodape);
+document.addEventListener('show.bs.modal', e => { const ft = e.target.querySelector('.modal-footer'); [0, 60, 200].forEach(t => setTimeout(() => ajustarRodape(ft), t)); });
+document.addEventListener('shown.bs.modal', e => { const ft = e.target.querySelector('.modal-footer'); ajustarRodape(ft); if (ft && !ft._obs) { ft._obs = new MutationObserver(() => requestAnimationFrame(() => ajustarRodape(ft))); ft._obs.observe(ft, { childList: true, subtree: true, characterData: true }); } });
+window.addEventListener('resize', () => requestAnimationFrame(ajustarRodapes));
+
 document.addEventListener('click', e => { const bt = e.target.closest('[data-catpick]'); if (!bt || !IMP || !IMP.linhasCalc) return; const i = Number(bt.dataset.catpick), r = IMP.linhasCalc[i];
   seletorCategoria(bt, todasCategorias().filter(c => (c.ativo !== 0 && (c.tipo === r.tipo || c.tipo === 'A')) || c.id === r.cat), r.cat, id => { IMP.catMan = IMP.catMan || {}; IMP.catMan[i] = id; r.cat = id; renderImpPrevia(); }); });
 document.addEventListener('hide.bs.modal', () => document.querySelector('.catpop')?.remove());

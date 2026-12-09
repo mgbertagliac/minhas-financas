@@ -1111,3 +1111,20 @@ tr.imp-parecido td{background:#fffaf0}
 .ac-campo.pisca{animation:acPisca .4s ease-in-out 3}
 @keyframes acPisca{50%{box-shadow:0 0 0 4px rgba(142,205,242,.55)}}
 .ac-bio-dica:empty{display:none}
+
+/* rodapé das janelas sem cortar botões */
+.modal-footer{min-width:0}
+.modal-footer .btn{white-space:nowrap}
+.modal-footer.rod-compacto .btn:not([type=submit]):not([data-bs-dismiss]):has(> i.bi){flex:0 0 auto!important;font-size:0!important;gap:0;padding-left:14px!important;padding-right:14px!important;min-width:46px}
+.modal-footer.rod-compacto .btn:not([type=submit]):not([data-bs-dismiss]):has(> i.bi) i.bi{font-size:1.15rem;margin:0!important}
+.modal-footer.rod-compacto .btn:not([type=submit]):not([data-bs-dismiss]) .d-none, .modal-footer.rod-compacto .btn:not([type=submit]):not([data-bs-dismiss]) span{display:none}
+.modal-footer.rod-quebra{flex-wrap:wrap}
+.modal-footer.rod-quebra .btn[type=submit]{flex:1 1 100%;order:9}
+.modal-footer.rod-quebra .btn:not([type=submit]){flex:1 1 auto}
+
+/* revisão geral das janelas */
+.modal-body .form-select{text-overflow:ellipsis}
+.cel-ipva .form-select{padding:4px 16px 4px 6px;background-position:right 3px center;background-size:10px;font-size:.85rem;min-height:34px;text-align:left!important}
+.grade-ipva{grid-template-columns:repeat(auto-fill,minmax(62px,1fr))}
+.seg-cats{overflow:hidden}.seg-cats .btn{min-width:0;padding-left:6px;padding-right:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seg-cats .btn{font-size:.85rem}.seg-cats .btn small{font-size:.75em}
