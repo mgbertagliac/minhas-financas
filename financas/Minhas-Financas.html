@@ -1133,6 +1133,10 @@ tr.imp-parecido td{background:#fffaf0}
 .cat-sel-bt:hover{border-color:color-mix(in srgb,var(--cc) 50%,#dde4ee)}
 .cat-sel-bt .catpop-ic{flex-basis:30px}
 
+/* confirmar recebimento: diferença do previsto */
+.conf-dif{min-height:1.2em;font-weight:600}
+.conf-prev{padding:.7rem .9rem .7rem 3.2rem;border-radius:14px;background:linear-gradient(135deg,#eef6ff,#f3f0ff);border:1px solid #d9e6fb}
+
 </style>
 </head>
 <body>
@@ -3714,13 +3718,20 @@ function abrirConfirmar(lid) {
   const rec = l.tipo === 'R', ct = conta(l.conta_id), ehVale = ct?.tipo === 'Benefício';
   const corpo = `<div class="previa mb-3"><div class="fw-semibold">${esc(l.descricao)}</div><div class="mini">Previsto para ${rotData(l.data)} · ${dinheiro(l.valor)}${l.de_quem ? ' · de ' + esc(l.de_quem) : ''}${ct ? ' · ' + esc(ct.nome) : ''}</div></div>
     <div class="row g-3">
-      <div class="col-6"><label class="form-label">${rec ? 'Valor recebido' : 'Valor pago'}</label>${campoM('dinheiro', 'valor', l.valor)}</div>
+      <div class="col-6"><label class="form-label">${rec ? 'Quanto recebi de verdade' : 'Valor pago'}</label>${campoM('dinheiro', 'valor', l.valor)}<div class="conf-dif mini mt-1" id="confDif"></div></div>
       <div class="col-6"><label class="form-label">${rec ? 'Recebi em' : 'Paguei em'}</label><input class="form-control" name="data" type="date" value="${l.data <= HOJE ? l.data : HOJE}"></div>
       <div class="col-12"><label class="form-label">${ehVale ? 'Cartão benefício' : rec ? 'Entrou na conta' : 'Saiu da conta'}</label><select class="form-select" name="conta_id">${opcoesContas(l.conta_id, x => ehVale ? x.tipo === 'Benefício' : x.tipo !== 'Benefício')}</select></div>
+      ${l.assinatura_id ? `<div class="col-12 d-none" id="confPrevBox"><div class="form-check form-switch conf-prev"><input class="form-check-input" type="checkbox" role="switch" name="atualizar_prev" id="confPrev"><label class="form-check-label" for="confPrev">Usar este valor como <b>previsão dos próximos meses</b><span class="mini d-block">Deixe desligado se o valor muda todo mês (hora extra, faltas, comissão).</span></label></div></div>` : ''}
       <div class="col-12"><label class="form-label">Observação (opcional)</label><input class="form-control" name="observacao" maxlength="200" value="${esc(l.observacao && !/Lançado automaticamente/.test(l.observacao) ? l.observacao : '')}"></div>
     </div><div class="text-danger small mt-2" id="erro"></div>`;
   const rodape = `<button type="button" class="btn btn-outline-danger me-auto btn-ic" id="btnNaoRecebi"><i class="bi bi-x-circle"></i>${rec ? 'Não recebi' : 'Não paguei'}</button>${l.assinatura_id ? '' : `<button type="button" class="btn btn-outline-secondary btn-ic" data-acao="editarLancPendente" data-id="${lid}" title="Editar"><i class="bi bi-pencil"></i>Editar</button>`}${botoesPadrao(rec ? 'Confirmar recebimento' : 'Confirmar pagamento')}`;
   abrirJanela((rec ? 'Confirmar recebimento' : 'Confirmar pagamento') + ' – ' + l.descricao, corpo, rodape, () => {
+    const f = document.querySelector('#janela form') || document, campo = f.querySelector('[name=valor]'), dif = $('#confDif'), box = $('#confPrevBox');
+    const atual = () => { const v = r2(num(campo.value)), d = r2(v - l.valor);
+      dif.innerHTML = !(v > 0) ? '' : Math.abs(d) < 0.005 ? '<i class="bi bi-check-circle text-success"></i> igual ao previsto' : `<i class="bi ${d > 0 ? 'bi-arrow-up-circle-fill text-success' : 'bi-arrow-down-circle-fill text-danger'}"></i> ${dinheiro(Math.abs(d))} ${d > 0 ? 'a mais' : 'a menos'} que o previsto`;
+      box?.classList.toggle('d-none', !(v > 0) || Math.abs(d) < 0.005); };
+    campo.addEventListener('input', atual); atual();
+    if (rec) setTimeout(() => { campo.focus(); campo.select?.(); }, 350);
     $('#btnNaoRecebi').onclick = async () => {
       if (!confirm(rec ? (l.assinatura_id ? 'Marcar como não recebido? Ele sai dos lançamentos deste mês (o fixo continua para os próximos meses).' : 'Marcar como não recebido? A receita a receber será apagada.') : 'Marcar como não pago? Ele sai dos lançamentos deste mês.')) return;
       await DB.transacao(() => { DB.exec('DELETE FROM recebimentos WHERE lancamento_id=?', [lid]); excluirLancamentoBD(lid); });
@@ -3729,6 +3740,7 @@ function abrirConfirmar(lid) {
   }, async f => {
     const v = r2(num(f.valor.value)); if (!(v > 0)) { $('#erro').textContent = 'Informe o valor.'; return false; }
     if (f.data.value > HOJE) { $('#erro').textContent = 'A data não pode ser no futuro. Confirme quando acontecer.'; return false; }
+    if (l.assinatura_id && f.atualizar_prev?.checked) await DB.transacao(() => DB.exec('UPDATE assinaturas SET valor=? WHERE id=?', [v, l.assinatura_id]));
     await confirmarLanc(lid, { valor: v, data: f.data.value || HOJE, conta_id: Number(f.conta_id.value) || l.conta_id, observacao: f.observacao.value.trim() || l.observacao });
   });
 }
@@ -4079,7 +4091,7 @@ function abrirSalario(id, padrao = {}) {
       <div class="row g-2">
         <div class="col-12"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="chkHol" name="pelo_holerite" ${a.bruto > 0 || (!id && a.holerite) ? 'checked' : ''}><label class="form-check-label" for="chkHol">Informar pelo holerite (bruto, proventos e descontos)</label></div></div>
         <div class="col-sm-6 f-bruto"><label class="form-label">Salário bruto</label>${campoM('dinheiro', 'bruto', a.bruto ?? '')}</div>
-        <div class="col-sm-6 f-liq-manual"><label class="form-label">Valor líquido</label>${campoM('dinheiro', 'valor', a.valor)}</div>
+        <div class="col-sm-6 f-liq-manual"><label class="form-label">Valor líquido previsto</label>${campoM('dinheiro', 'valor', a.valor)}<div class="mini mt-1"><i class="bi bi-info-circle"></i> Pode ser aproximado: quando cair, você confirma o valor de verdade.</div></div>
       </div>
       <div class="f-itens-hol mt-3">
         <div class="fw-semibold small mb-1">Proventos fixos (somam)</div><div id="holP"></div>
@@ -6547,7 +6559,7 @@ const ACOES = {
   confirmar: id => abrirConfirmar(Number(id)),
   editarLancPendente: id => abrirLancamento(Number(id)),
   novaReceitaAReceber: () => abrirLancamento(null, { tipo: 'R', a_receber: 1, data: HOJE, categoria_id: catId('Renda extra') }),
-  confirmarRapido: async id => { await confirmarLanc(Number(id)); },
+  confirmarRapido: async id => { const l = DB.um('SELECT tipo FROM lancamentos WHERE id=?', [Number(id)]); if (l && l.tipo === 'R') return abrirConfirmar(Number(id)); await confirmarLanc(Number(id)); },   // receita: o valor pode variar, então pergunta quanto caiu
   novoCartao: () => abrirCartao(null),
   editarCartao: id => abrirCartao(Number(id)),
   selCartao: id => { V.cartao = Number(id); V.fatura = null; render(); },

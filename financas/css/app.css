@@ -1083,3 +1083,7 @@ tr.imp-parecido td{background:#fffaf0}
 .cat-sel-bt{display:flex;align-items:center;gap:.6rem;width:100%;padding:.4rem .75rem .4rem .45rem;border-radius:var(--bs-border-radius,12px);border:1.5px solid var(--mf-campo-borda,#dde4ee);background:var(--mf-campo,#f7f9fc);color:var(--bs-body-color);min-height:44px;transition:border-color .15s}
 .cat-sel-bt:hover{border-color:color-mix(in srgb,var(--cc) 50%,#dde4ee)}
 .cat-sel-bt .catpop-ic{flex-basis:30px}
+
+/* confirmar recebimento: diferença do previsto */
+.conf-dif{min-height:1.2em;font-weight:600}
+.conf-prev{padding:.7rem .9rem .7rem 3.2rem;border-radius:14px;background:linear-gradient(135deg,#eef6ff,#f3f0ff);border:1px solid #d9e6fb}
