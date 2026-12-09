@@ -1009,6 +1009,7 @@ function salvarExtrasLancamento(lid, d, rAnt) {
 /* lançamento importado: valor e data editáveis quando é uma compra única; parcelado mantém o que veio do banco */
 function abrirLancamentoImportado(l) {
   const unico = l.parcelas <= 1;
+  const parcs = unico ? [] : DB.todos("SELECT id, numero, total_parcelas, valor, fatura, data FROM parcelas WHERE lancamento_id=? AND descricao NOT LIKE 'IOF/taxas%' ORDER BY numero", [l.id]);
   const r = DB.um('SELECT * FROM reembolsos WHERE lancamento_id=? ORDER BY id LIMIT 1', [l.id]);
   const itens = DB.todos('SELECT * FROM itens_servico WHERE lancamento_id=? ORDER BY id', [l.id]);
   const corpo = `<div class="alert alert-secondary py-2 small"><i class="bi bi-file-earmark-arrow-down me-1"></i>Lançamento importado de arquivo${unico ? '' : ' (compra parcelada: valor e data vêm do banco)'}.</div>
@@ -1020,6 +1021,10 @@ function abrirLancamentoImportado(l) {
       <div class="col-12 f-cat"><label class="form-label">Categoria</label><select class="form-select" name="categoria_id">${categorias(l.categoria_id).map(c => `<option value="${c.id}" ${c.id == l.categoria_id ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></div>
       ${l.tipo === 'D' ? camposBem(l) + camposParaQuem(l) + camposReembolso(r) : ''}
       <div class="col-12"><label class="form-label">Observação</label><input class="form-control" name="observacao" maxlength="200" value="${esc(l.observacao || '')}"></div>
+      ${parcs.length > 1 ? `<div class="col-12"><div class="painel p-3"><div class="fw-semibold mb-1"><i class="bi bi-list-ol me-1"></i>Valor de cada parcela</div>
+        <div class="mini mb-2">O banco às vezes arredonda os centavos de forma diferente em cada parcela. Se não bater com a fatura, corrija aqui.</div>
+        <div class="grade-parc">${parcs.map(p => `<label class="parc-ed"><span>${p.numero}/${p.total_parcelas} · ${p.fatura ? rotMes(p.fatura) : rotData(p.data)}</span>${campoM('dinheiro', 'parc_' + p.id, p.valor)}</label>`).join('')}</div>
+        <div class="mini mt-2" id="somaParc"></div></div></div>` : ''}
     </div><div class="text-danger small mt-2" id="erro"></div>`;
   const rodape = `<button type="button" class="btn btn-outline-danger me-auto" id="btnExcluir"><i class="bi bi-trash"></i> Excluir</button>${botoesPadrao('Salvar')}`;
   abrirJanela('Editar lançamento importado', corpo, rodape, f => {
@@ -1066,6 +1071,7 @@ function abrirLancamentoImportado(l) {
       DB.exec('UPDATE lancamentos SET descricao=?, categoria_id=?, observacao=?, valor=?, data=?, bem_id=?, tipo_gasto=?, km=?, litros=?, para_quem=?, comb_tipo=?, tanque_cheio=?, pneu_pos=?, pneu_vida_km=? WHERE id=?', [desc, cat, f.observacao.value.trim() || null, valor, data, ex.bem_id, ex.tipo_gasto, ex.km, ex.litros, ex.para_quem, ex.comb_tipo, ex.tanque_cheio, ex.pneu_pos, ex.pneu_vida_km, l.id]);
       DB.exec("UPDATE parcelas SET categoria_id=? WHERE lancamento_id=? AND descricao NOT LIKE 'IOF/taxas%'", [cat, l.id]);
       if (unico) DB.exec('UPDATE parcelas SET valor=?, data=?, descricao=? WHERE lancamento_id=?', [valor, data, desc, l.id]);
+      else if (parcs.length > 1) { let dif = 0; for (const p of parcs) { const v = r2(num(f['parc_' + p.id].value)); if (v > 0 && Math.abs(v - p.valor) >= 0.005) { DB.exec('UPDATE parcelas SET valor=? WHERE id=?', [v, p.id]); dif += v - p.valor; } } if (dif) DB.exec('UPDATE lancamentos SET valor=? WHERE id=?', [r2(l.valor + dif), l.id]); }
       salvarExtrasLancamento(l.id, { ...ex, valor, iof_pct: 0, taxa_fixa: 0 }, r);
     });
     aviso('Lançamento atualizado.');
@@ -1752,7 +1758,7 @@ function abrirConfirmar(lid) {
       ${l.assinatura_id ? `<div class="col-12 d-none" id="confPrevBox"><div class="form-check form-switch conf-prev"><input class="form-check-input" type="checkbox" role="switch" name="atualizar_prev" id="confPrev"><label class="form-check-label" for="confPrev">Usar este valor como <b>previsão dos próximos meses</b><span class="mini d-block">Deixe desligado se o valor muda todo mês (hora extra, faltas, comissão).</span></label></div></div>` : ''}
       <div class="col-12"><label class="form-label">Observação (opcional)</label><input class="form-control" name="observacao" maxlength="200" value="${esc(l.observacao && !/Lançado automaticamente/.test(l.observacao) ? l.observacao : '')}"></div>
     </div><div class="text-danger small mt-2" id="erro"></div>`;
-  const rodape = `<button type="button" class="btn btn-outline-danger me-auto btn-ic" id="btnNaoRecebi"><i class="bi bi-x-circle"></i>${rec ? 'Não recebi' : 'Não paguei'}</button>${l.assinatura_id ? '' : `<button type="button" class="btn btn-outline-secondary btn-ic" data-acao="editarLancPendente" data-id="${lid}" title="Editar"><i class="bi bi-pencil"></i>Editar</button>`}${botoesPadrao(rec ? 'Confirmar recebimento' : 'Confirmar pagamento')}`;
+  const rodape = `<button type="button" class="btn btn-outline-danger me-auto btn-ic" id="btnNaoRecebi"><i class="bi bi-x-circle"></i>${rec ? 'Não recebi' : 'Não paguei'}</button>${l.assinatura_id ? '' : `<button type="button" class="btn btn-outline-secondary btn-ic" data-acao="editarLancPendente" data-id="${lid}" title="Editar"><i class="bi bi-pencil"></i>Editar</button>`}${botoesPadrao(rec ? 'Recebi' : 'Paguei')}`;
   abrirJanela((rec ? 'Confirmar recebimento' : 'Confirmar pagamento') + ' – ' + l.descricao, corpo, rodape, () => {
     const f = document.querySelector('#janela form') || document, campo = f.querySelector('[name=valor]'), dif = $('#confDif'), box = $('#confPrevBox');
     const atual = () => { const v = r2(num(campo.value)), d = r2(v - l.valor);
@@ -3593,8 +3599,8 @@ function abrirPlano(id, tipoNovo, padrao = {}) {
     <div class="col-12 f-oper"></div>
     <div class="col-sm-6"><label class="form-label">Nome do plano</label><input class="form-control" name="nome_plano" maxlength="40" value="${esc(p.nome_plano || '')}" placeholder="Ex.: Nacional Flex"></div>
     <div class="col-sm-6"><label class="form-label">Nº da carteirinha</label><input class="form-control" name="carteirinha" maxlength="30" inputmode="numeric" value="${esc(p.carteirinha || '')}"></div>
-    <div class="col-6 f-saude"><label class="form-label">Acomodação</label><select class="form-select" name="acomodacao">${['Enfermaria', 'Apartamento', 'Ambulatorial'].map(x => `<option ${x === p.acomodacao ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
-    <div class="col-6"><label class="form-label">Para quem</label><select class="form-select" name="para_quem">${opcoesPessoa(p.para_quem)}</select></div>
+    <div class="col-12 col-sm-6 f-saude"><label class="form-label">Acomodação</label><select class="form-select" name="acomodacao">${['Enfermaria', 'Apartamento', 'Ambulatorial'].map(x => `<option ${x === p.acomodacao ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
+    <div class="col-12 col-sm-6"><label class="form-label">Para quem</label><select class="form-select" name="para_quem">${opcoesPessoa(p.para_quem)}</select></div>
     <div class="col-12"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="chkCopart" name="coparticipacao" ${p.coparticipacao ? 'checked' : ''}><label class="form-check-label" for="chkCopart">Tem coparticipação (paga uma parte de consultas e exames)</label></div></div>
     <div class="col-12"><div class="painel"><div class="fw-semibold mb-2"><i class="bi bi-cash-stack me-1"></i>Mensalidade</div><div class="row g-2">
       <div class="col-12"><label class="form-label d-block">Quem paga</label><div class="btn-group seg-check w-100" role="group">
@@ -4140,6 +4146,12 @@ function calcularImp() {
     const bc = descCheia(b.desc), parecida = x => { const o = baseDesc(x.descricao), oc = descCheia(x.descricao); if (!o || !bd) return false; const [cur, lon] = oc.length < bc.length ? [oc, bc] : [bc, oc]; return o.startsWith(bd.slice(0, 8)) || bd.startsWith(o.slice(0, 8)) || (cur.length >= 5 && lon.includes(cur)); };
     if (dup) { const x = cand.find(x => !usados.has(x.id) && x.chave === r.chave); if (x) usados.add(x.id); }   // a cópia já importada não conta de novo
     if (!dup) { const x = cand.find(x => !usados.has(x.id) && x.imp != null && (ehCartao || x.data === b.data) && parecida(x)); if (x) { dup = true; usados.add(x.id); } }   // só bloqueia o que veio de importação
+    if (!dup && ehCartao && r.parc) {   // parcela futura já criada por um arquivo anterior, com centavos diferentes (o banco arredonda): ajusta o valor
+      const tol = Math.max(1, r.abs * 0.03);
+      const x = DB.todos("SELECT p.id, p.descricao, p.data, p.valor, l.importacao_id imp, l.chave_importacao chave FROM parcelas p LEFT JOIN lancamentos l ON l.id=p.lancamento_id WHERE p.origem='cartao' AND p.cartao_id=? AND p.fatura=? AND p.numero=? AND p.total_parcelas=? AND p.tipo=? AND abs(p.valor-?)<=?", [id, r.fatura, r.parc.x, r.parc.y, r.tipo, r.abs, tol])
+        .find(x => !usados.has(x.id) && parecida(x));
+      if (x) { dup = true; usados.add(x.id); if (Math.abs(x.valor - r.abs) >= 0.005) r.ajuste = { id: x.id, de: x.valor, para: r.abs }; }
+    }
     r.dup = dup; if (dup) r.avisos.push('já existe no aplicativo');
     // lançado à mão com outro nome: não bloqueia, mas fica desmarcado para você conferir
     if (!dup) { const x = cand.find(x => !usados.has(x.id) && !usadosMao.has(x.id) && x.imp == null); if (x) { r.parecido = `${x.descricao} · ${rotData(x.data).slice(0, 5)}`; usadosMao.add(x.id); r.avisos.push('parecido com um lançamento já feito'); } }
@@ -4261,7 +4273,7 @@ function renderImpPrevia() {
     <tbody>${L.map((r, i) => { const cn = r.valida ? nomeCat(r.cat) : ''; return `<tr class="${r.valida ? '' : 'imp-inval'} ${r.dup ? 'imp-dup' : ''} ${r.parecido ? 'imp-parecido' : ''}">
       <td>${r.dup ? '<i class="bi bi-lock-fill imp-cadeado" title="Já está no aplicativo: não será importado de novo"></i>' : `<input class="form-check-input" type="checkbox" data-lin="${i}" ${IMP.marc[i] ? 'checked' : ''} ${r.valida ? '' : 'disabled'}>`}</td>
       <td class="text-nowrap imp-data">${r.data ? rotData(r.data).slice(0, 5) + '<small>/' + r.data.slice(2, 4) + '</small>' : '—'}</td>
-      <td class="imp-desc"><span>${esc(r.desc)}</span>${r.parc ? ` <span class="imp-parc">${r.parc.x}/${r.parc.y}</span>` : ''}${r.dup ? ' <span class="imp-tag imp-tag-dup"><i class="bi bi-check2-all"></i> já importado</span>' : r.parecido ? ` <span class="imp-tag imp-tag-par" title="Confira: marque só se for outro gasto"><i class="bi bi-exclamation-triangle"></i> parecido com: ${esc(r.parecido)}</span>` : r.avisos.includes('repetida no arquivo') ? ' <span class="imp-tag imp-tag-rep"><i class="bi bi-files"></i> repete no arquivo</span>' : ''}<div class="imp-cat-m">${cn ? `<button type="button" class="imp-cat" style="--cc:${corCategoria(cn)}" data-catpick="${i}" title="Trocar categoria"><i class="bi ${iconeCategoria(cn)}"></i><span>${esc(cn)}</span><i class="bi bi-chevron-down imp-cat-seta"></i></button>` : ''}</div>${r.avisos.length ? `<div class="imp-aviso"><i class="bi ${r.dup ? 'bi-files' : r.pagamento ? 'bi-credit-card' : 'bi-exclamation-triangle'}"></i> ${esc(r.avisos.join(' · '))}</div>` : ''}</td>
+      <td class="imp-desc"><span>${esc(r.desc)}</span>${r.parc ? ` <span class="imp-parc">${r.parc.x}/${r.parc.y}</span>` : ''}${r.ajuste ? ` <span class="imp-tag imp-tag-aj" title="O banco arredondou diferente: o valor da parcela será corrigido"><i class="bi bi-pencil"></i> corrigir ${dinheiro(r.ajuste.de)} → ${dinheiro(r.ajuste.para)}</span>` : r.dup ? ' <span class="imp-tag imp-tag-dup"><i class="bi bi-check2-all"></i> já importado</span>' : r.parecido ? ` <span class="imp-tag imp-tag-par" title="Confira: marque só se for outro gasto"><i class="bi bi-exclamation-triangle"></i> parecido com: ${esc(r.parecido)}</span>` : r.avisos.includes('repetida no arquivo') ? ' <span class="imp-tag imp-tag-rep"><i class="bi bi-files"></i> repete no arquivo</span>' : ''}<div class="imp-cat-m">${cn ? `<button type="button" class="imp-cat" style="--cc:${corCategoria(cn)}" data-catpick="${i}" title="Trocar categoria"><i class="bi ${iconeCategoria(cn)}"></i><span>${esc(cn)}</span><i class="bi bi-chevron-down imp-cat-seta"></i></button>` : ''}</div>${r.avisos.length ? `<div class="imp-aviso"><i class="bi ${r.dup ? 'bi-files' : r.pagamento ? 'bi-credit-card' : 'bi-exclamation-triangle'}"></i> ${esc(r.avisos.join(' · '))}</div>` : ''}</td>
       <td class="imp-col-cat">${cn ? `<button type="button" class="imp-cat" style="--cc:${corCategoria(cn)}" data-catpick="${i}" title="Trocar categoria"><i class="bi ${iconeCategoria(cn)}"></i><span>${esc(cn)}</span><i class="bi bi-chevron-down imp-cat-seta"></i></button>` : ''}</td>
       <td class="valor text-end ${r.tipo === 'R' ? 'pos' : ''}">${r.valida ? (r.tipo === 'R' ? '+ ' : '− ') + dinheiro(r.abs) : esc(String(r.valor))}</td></tr>`; }).join('')}</tbody></table></div>
   <p class="mini mt-2 mb-0"><i class="bi bi-lightbulb me-1"></i>A categoria é sugerida pela descrição: toque nela para trocar antes de importar. O que já está no aplicativo fica <b>bloqueado</b> <i class="bi bi-lock-fill"></i> e não entra de novo; o que for parecido com algo lançado à mão fica desmarcado para você conferir.</p>`;
@@ -4273,14 +4285,18 @@ function atualizarBotaoImp() {
   const b = $('#impBtn'); if (!b) return;
   const tudoJa = !sel.length && IMP.linhasCalc.length && IMP.linhasCalc.filter(r => r.valida).every(r => r.dup);
   const ja = $('#impTudoJa'); if (ja) ja.classList.toggle('d-none', !tudoJa);
-  b.disabled = !sel.length;
-  b.innerHTML = sel.length ? `<i class="bi bi-download me-1"></i>Importar ${sel.length}<span class="d-none d-sm-inline"> lançamento${sel.length > 1 ? 's' : ''}</span>` : 'Importar';
+  const nAj = IMP.linhasCalc.filter(r => r.ajuste).length;
+  if (ja && nAj) ja.classList.add('d-none');
+  b.disabled = !sel.length && !nAj;
+  b.innerHTML = !sel.length && nAj ? `<i class="bi bi-pencil me-1"></i>Corrigir ${nAj} valor${nAj > 1 ? 'es' : ''}` : sel.length ? `<i class="bi bi-download me-1"></i>Importar ${sel.length}<span class="d-none d-sm-inline"> lançamento${sel.length > 1 ? 's' : ''}</span>` : 'Importar';
   const rs = $('#impResumo'); if (rs) { const t = rs.querySelectorAll('b'); t[0].innerHTML = `${sel.length} <span>de ${IMP.linhasCalc.filter(r => r.valida).length}</span>`; t[1].textContent = dinheiro(sai); t[2].textContent = dinheiro(ent); }
 }
 async function salvarImportacao() {
   if (!IMP || !IMP.linhasCalc) { $('#erro').textContent = 'Escolha o arquivo.'; return false; }
-  const sel = IMP.linhasCalc.filter((r, i) => IMP.marc[i] && r.valida);
-  if (!sel.length) { $('#erro').textContent = 'Marque ao menos uma linha.'; return false; }
+  const sel = IMP.linhasCalc.filter((r, i) => IMP.marc[i] && r.valida), ajustes = IMP.linhasCalc.filter(r => r.ajuste);
+  if (!sel.length && !ajustes.length) { $('#erro').textContent = 'Marque ao menos uma linha.'; return false; }
+  if (ajustes.length) await DB.transacao(() => ajustes.forEach(r => { DB.exec('UPDATE lancamentos SET valor=round(valor+?,2) WHERE id=(SELECT lancamento_id FROM parcelas WHERE id=?)', [r2(r.ajuste.para - r.ajuste.de), r.ajuste.id]); DB.exec('UPDATE parcelas SET valor=? WHERE id=?', [r.ajuste.para, r.ajuste.id]); }));
+  if (!sel.length) { const [tp0, id0] = IMP.dest.split(':'); if (tp0 === 'cartao') { V.cartao = Number(id0); V.fatura = IMP.fat; V.tela = 'cartoes'; } aviso(`${ajustes.length} valor(es) de parcela corrigido(s) para bater com o banco.`); IMP = null; return; }
   const [tp, idS] = IMP.dest.split(':'), id = Number(idS), ehCartao = tp === 'cartao';
   const destNome = ehCartao ? 'Cartão ' + (cartao(id)?.nome || '') + ' · fatura ' + rotMes(IMP.fat) : 'Conta ' + (conta(id)?.nome || '');
   const sql = 'INSERT INTO parcelas(lancamento_id,tipo,descricao,numero,total_parcelas,valor,categoria_id,origem,conta_id,cartao_id,fatura,data) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)';
@@ -4302,7 +4318,7 @@ async function salvarImportacao() {
     }
   });
   if (ehCartao) { V.cartao = id; V.fatura = IMP.fat; V.tela = 'cartoes'; } else { V.tela = 'lancamentos'; V.mes = ym(sel.map(r => r.data).sort().pop()); }
-  aviso(`${sel.length} lançamento(s) importado(s).`);
+  aviso(`${sel.length} lançamento(s) importado(s)${ajustes.length ? ` e ${ajustes.length} valor(es) corrigido(s)` : ''}.`);
   IMP = null;
 }
 function telaImportar() {

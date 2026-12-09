@@ -1128,3 +1128,11 @@ tr.imp-parecido td{background:#fffaf0}
 .grade-ipva{grid-template-columns:repeat(auto-fill,minmax(62px,1fr))}
 .seg-cats{overflow:hidden}.seg-cats .btn{min-width:0;padding-left:6px;padding-right:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .seg-cats .btn{font-size:.85rem}.seg-cats .btn small{font-size:.75em}
+/* botões do detalhe do bem: texto quebra em vez de "…" */
+.acao-bem .ab-txt b,.acao-bem .ab-txt small{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.2}
+
+/* parcelas editáveis e ajuste de centavos na importação */
+.grade-parc{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:.5rem}
+.parc-ed{display:flex;flex-direction:column;gap:.2rem;margin:0}
+.parc-ed>span{font-size:.78rem;font-weight:600;color:var(--bs-secondary-color);white-space:nowrap}
+.imp-tag-aj{background:#fff3bf;color:#a15c00}
