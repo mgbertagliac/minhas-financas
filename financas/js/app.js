@@ -54,6 +54,9 @@ const MASC_TXT = {
   cep: v => { const d = String(v || '').replace(/\D/g, '').slice(0, 8); return d.length > 5 ? d.slice(0, 5) + '-' + d.slice(5) : d; },
   tel: v => { const d = String(v || '').replace(/\D/g, '').slice(0, 11); if (d.length <= 2) return d.length ? '(' + d : ''; const m = d.length > 10 ? 5 : 4; return `(${d.slice(0, 2)}) ${d.slice(2, 2 + m)}${d.length > 2 + m ? '-' + d.slice(2 + m) : ''}`; }
 };
+// dígitos verificadores
+function cpfValido(d) { d = String(d).replace(/\D/g, ''); if (d.length !== 11 || /^(\d)\1+$/.test(d)) return false; for (const t of [9, 10]) { let s = 0; for (let i = 0; i < t; i++) s += d[i] * (t + 1 - i); if (((s * 10) % 11) % 10 != d[t]) return false; } return true; }
+function cnpjValido(d) { d = String(d).replace(/\D/g, ''); if (d.length !== 14 || /^(\d)\1+$/.test(d)) return false; const calc = n => { let s = 0, p = n - 7; for (let i = 0; i < n; i++) { s += d[i] * p--; if (p < 2) p = 9; } const r = s % 11; return r < 2 ? 0 : 11 - r; }; return calc(12) == d[12] && calc(13) == d[13]; }
 const PH_TXT = { placa: 'ABC1D23', renavam: '0000000000-0', cnpj: '00.000.000/0000-00', cpf: '000.000.000-00', cep: '00000-000', tel: '(00) 00000-0000' };
 const fmtPlaca = p => MASC_TXT.placa(p);
 const ehMercosul = p => /^[A-Z]{3}\d[A-Z]\d{2}$/.test(String(p || '').toUpperCase().replace(/[^A-Z0-9]/g, ''));
@@ -319,7 +322,7 @@ function telaPainel() {
         <button type="button" class="escolha" style="--ac:#2366c4" data-acao="novaConta"><span class="ab-ic"><i class="bi bi-bank"></i></span><b>Cadastrar conta</b><small class="mini">corrente, salário, digital ou carteira</small></button>
         <button type="button" class="escolha" style="--ac:#7048e8" data-acao="novoCartao"><span class="ab-ic"><i class="bi bi-credit-card"></i></span><b>Cadastrar cartão</b><small class="mini">limite, fechamento e vencimento</small></button>
         <button type="button" class="escolha" style="--ac:#0ca678" data-acao="novaEmpresa"><span class="ab-ic"><i class="bi bi-briefcase"></i></span><b>Cadastrar empresa</b><small class="mini">salário e benefícios automáticos</small></button>
-        <button type="button" class="escolha" style="--ac:#f08c00" data-acao="exemplo"><span class="ab-ic"><i class="bi bi-magic"></i></span><b>Ver com dados de exemplo</b><small class="mini">explore o app antes de cadastrar</small></button>
+        <button type="button" class="escolha" style="--ac:#f08c00" data-acao="exemplo"><span class="ab-ic"><i class="bi bi-magic"></i></span><b>Ver com dados de exemplo</b><small class="mini">explore o aplicativo antes de cadastrar</small></button>
       </div></div>`;
   }
   // dinheiro de verdade (VR/VA fica à parte) · separa o que já foi confirmado do que ainda falta
@@ -1589,6 +1592,20 @@ function abrirConta(id, padrao = {}) {
     <div class="col-12 linha-outro d-none" data-outro-de="banco"><label class="form-label lbl-outro-banco">Nome do banco</label><input class="form-control" name="banco" maxlength="40" value="${esc(a.banco || '')}" placeholder="Digite o nome"></div>
     <div class="col-sm-6 f-uso"><label class="form-label">Uso do benefício</label><select class="form-select" name="uso__sel" data-outro="uso">${opcoesOutro([[null, USOS_BENEFICIO]], USOS_BENEFICIO.find(u => normTxt(a.nome || '').includes(normTxt(u))) || (a.tipo === 'Benefício' && a.id ? '' : 'Refeição'), 'Outro (digitar)')}</select></div>
     <div class="col-12 linha-outro d-none" data-outro-de="uso"><label class="form-label">Qual uso?</label><input class="form-control" name="uso" maxlength="30" value="${esc(USOS_BENEFICIO.find(u => normTxt(a.nome || '').includes(normTxt(u))) || 'Refeição')}" placeholder="Ex.: Cultura"></div>
+    ${(() => { // VR/VA: quem paga e recarga mensal (puxa da empresa)
+      const rec = id ? DB.um("SELECT * FROM assinaturas WHERE conta_id=? AND tipo='R' AND forma='beneficio' ORDER BY ativo DESC, id LIMIT 1", [id]) : null;
+      const emps = empresas(), pag = a.benef_pagador || (rec && rec.empresa_id ? 'empresa' : emps.length ? 'empresa' : 'eu');
+      const empSel = a.benef_empresa_id || rec?.empresa_id || (emps.find(e => ['CLT', 'Servidor público', 'Estágio'].includes(e.vinculo)) || emps[0] || {}).id;
+      return `<div class="col-12 f-uso"><div class="benef-pag"><label class="form-label">Quem paga este benefício?</label>
+        <div class="seg seg-cats mb-2" role="group">${[['empresa', 'bi-building', 'Empresa'], ['eu', 'bi-person', 'Eu mesmo'], ['outro', 'bi-people', 'Terceiros']].map(([v, ic, r]) => `<input type="radio" class="btn-check" name="benef_pagador" id="bp_${v}" value="${v}" ${pag === v ? 'checked' : ''}><label class="btn" for="bp_${v}"><i class="bi ${ic} me-1"></i>${r}</label>`).join('')}</div>
+        <div class="row g-2">
+          <div class="col-12 f-bp-empresa">${emps.length ? `<select class="form-select" name="benef_empresa_id">${emps.map(e => `<option value="${e.id}" ${e.id == empSel ? 'selected' : ''}>${esc(e.nome)} · ${esc(e.vinculo)}</option>`).join('')}</select>` : '<div class="vazio-bonito py-2"><i class="bi bi-building"></i><div>Nenhuma empresa cadastrada. <a href="#" data-acao="novaEmpresa">Cadastrar empresa</a></div></div>'}</div>
+          <div class="col-12 f-bp-outro">${selectPessoa('benef_pagador_nome', a.benef_pagador_nome || '')}<div class="mini mt-1">Escolha da lista de pessoas ou "Nova pessoa" para cadastrar.</div></div>
+          <div class="col-sm-6"><label class="form-label">Recarga mensal</label>${campoM('dinheiro', 'benef_recarga', rec && rec.ativo ? rec.valor : '')}</div>
+          <div class="col-6 col-sm-3"><label class="form-label">Dia</label><input class="form-control" name="benef_dia" type="number" min="1" max="31" value="${rec?.dia || 1}"></div>
+          <div class="col-6 col-sm-3 d-flex align-items-end pb-2"><div class="form-check"><input class="form-check-input" type="checkbox" id="benefUtil" name="benef_util" ${rec?.dia_util ? 'checked' : ''}><label class="form-check-label" for="benefUtil">dia útil</label></div></div>
+          <div class="col-12 mini">A recarga entra como "a confirmar" e só soma no saldo do cartão depois que você confirmar.</div>
+        </div></div></div>`; })()}
     <div class="col-12"><label class="form-label">Nome / apelido</label><input class="form-control" name="nome" required maxlength="40" value="${esc(a.nome)}" placeholder="Ex.: Nubank, Carteira"></div>
     <div class="col-12"><label class="form-label">Saldo inicial (R$)</label><div class="input-group">${campoM('dinheiro', 'saldo_inicial', a.saldo_inicial, 'data-neg')}<button type="button" class="btn btn-outline-secondary" id="btnSinal" title="Saldo negativo (conta no vermelho)">±</button></div></div>
   </div><div class="text-danger small mt-2" id="erro"></div>`;
@@ -1599,6 +1616,8 @@ function abrirConta(id, padrao = {}) {
       f.querySelectorAll('.f-banco').forEach(e => e.classList.toggle('d-none', cart));
       const benef = f.tipo.value === 'Benefício';
       f.querySelectorAll('.f-uso').forEach(e => e.classList.toggle('d-none', !benef));
+      const bp = f.querySelector('[name=benef_pagador]:checked')?.value;
+      f.querySelector('.f-bp-empresa')?.classList.toggle('d-none', bp !== 'empresa'); f.querySelector('.f-bp-outro')?.classList.toggle('d-none', bp !== 'outro');
       if (!benef) f.querySelector('[data-outro-de="uso"]').classList.add('d-none'); else sincOutro(f.uso__sel);
       f.querySelector('.f-banco').classList.toggle('col-sm-6', benef);
       f.querySelector('.lbl-banco').textContent = benef ? 'Empresa do benefício' : 'Banco';
@@ -1635,7 +1654,25 @@ function abrirConta(id, padrao = {}) {
     if (f.banco__sel.value === OUTRO && !banco) { $('#erro').textContent = f.tipo.value === 'Benefício' ? 'Digite o nome da empresa.' : 'Digite o nome do banco.'; f.banco.focus(); return false; }
     const p = [nome, banco, f.tipo.value, r2(num(f.saldo_inicial.value))];
     if (banco) await DB.transacao(() => f.tipo.value === 'Benefício' ? registrarExtra('empresas_extra', banco, EMPRESAS_BENEFICIO) : registrarExtra('bancos_extra', banco, todosBancos()));
-    await DB.transacao(() => id ? DB.exec('UPDATE contas SET nome=?,banco=?,tipo=?,saldo_inicial=? WHERE id=?', [...p, id]) : DB.exec('INSERT INTO contas(nome,banco,tipo,saldo_inicial) VALUES (?,?,?,?)', p));
+    const benef = f.tipo.value === 'Benefício', bp = benef ? (f.querySelector('[name=benef_pagador]:checked')?.value || 'eu') : null;
+    const bEmp = bp === 'empresa' && f.benef_empresa_id ? Number(f.benef_empresa_id.value) : null, bNome = bp === 'outro' ? f.benef_pagador_nome.value.trim() : null;
+    if (bp === 'empresa' && !bEmp) { $('#erro').textContent = 'Cadastre a empresa ou escolha "Eu mesmo".'; return false; }
+    if (bp === 'outro' && !bNome) { $('#erro').textContent = 'Informe quem paga o benefício.'; f.benef_pagador_nome.focus(); return false; }
+    await DB.transacao(() => {
+      const cid = id ? (DB.exec('UPDATE contas SET nome=?,banco=?,tipo=?,saldo_inicial=?,benef_pagador=?,benef_empresa_id=?,benef_pagador_nome=? WHERE id=?', [...p, bp, bEmp, bNome, id]), id)
+        : DB.exec('INSERT INTO contas(nome,banco,tipo,saldo_inicial,benef_pagador,benef_empresa_id,benef_pagador_nome) VALUES (?,?,?,?,?,?,?)', [...p, bp, bEmp, bNome]);
+      if (!benef) return;
+      // recarga mensal ligada a quem paga (empresa, você ou outra pessoa)
+      const val = r2(num(f.benef_recarga.value)), dia = Math.min(31, Math.max(1, int(f.benef_dia.value) || 1)), util = f.benef_util.checked ? 1 : 0;
+      const fonte = bp === 'empresa' ? (empresa(bEmp)?.nome || '') : bp === 'outro' ? bNome : titular();
+      const desc = valeDe({ nome, banco }) === 'VA' ? 'Vale-alimentação' : valeDe({ nome, banco }) === 'VR' ? 'Vale-refeição' : 'Recarga ' + nome;
+      const rec = DB.um("SELECT id FROM assinaturas WHERE conta_id=? AND tipo='R' AND forma='beneficio' ORDER BY ativo DESC, id LIMIT 1", [cid]);
+      if (val > 0) {
+        if (rec) DB.exec('UPDATE assinaturas SET valor=?, dia=?, dia_util=?, empresa_id=?, fonte=?, ativo=1 WHERE id=?', [val, dia, util, bEmp, fonte, rec.id]);
+        else DB.exec("INSERT INTO assinaturas(tipo,descricao,fonte,valor,forma,conta_id,dia,dia_util,categoria_id,inicio,empresa_id) VALUES ('R',?,?,?,?,?,?,?,?,?,?)", [desc, fonte, val, 'beneficio', cid, dia, util, catId('Benefícios (VR/VA)'), HOJE.slice(0, 7), bEmp]);
+      } else if (rec) DB.exec('UPDATE assinaturas SET ativo=0 WHERE id=?', [rec.id]);
+    });
+    if (f.tipo.value === 'Benefício') await processarAssinaturas();
     aviso('Conta salva.');
   });
 }
@@ -1823,7 +1860,10 @@ function abrirEmpresa(id, padrao = {}) {
   const corpo = `<div class="row g-3">
     <div class="col-12"><label class="form-label">Vínculo</label><div class="seg w-100 seg-vinc" role="group">${Object.keys(VINCULOS).map(v => `<button type="button" class="seg-btn flex-fill ${v === e.vinculo ? 'ativo' : ''}" data-vinc="${v}"><i class="bi ${VINCULOS[v].ic} me-1"></i>${v === 'Servidor público' ? 'Servidor' : v}</button>`).join('')}</div><input type="hidden" name="vinculo" value="${esc(e.vinculo)}"></div>
     <div class="col-sm-7"><label class="form-label lbl-emp">Empresa</label><input class="form-control" name="nome" maxlength="60" value="${esc(e.nome)}" placeholder="Nome da empresa"></div>
-    <div class="col-sm-5" data-v="CLT|Servidor público|Estágio|PJ|MEI"><label class="form-label">CNPJ</label>${campoM('cnpj', 'cnpj', e.cnpj || '')}</div>
+    <div class="col-sm-5" data-v="CLT|Servidor público|Estágio|PJ|MEI|Autônomo">${(() => { const ehCpf = String(e.cnpj || '').replace(/\D/g, '').length === 11; return `<label class="form-label"><span class="lbl-doc">${ehCpf ? 'CPF do empregador' : 'CNPJ'}</span></label>
+      <span class="seg seg-mini f-tipodoc w-100 mb-2" role="group"><input type="radio" class="btn-check" name="tipo_doc" id="tdCnpj" value="cnpj" ${ehCpf ? '' : 'checked'}><label class="btn" for="tdCnpj">CNPJ</label><input type="radio" class="btn-check" name="tipo_doc" id="tdCpf" value="cpf" ${ehCpf ? 'checked' : ''}><label class="btn" for="tdCpf">CPF</label></span>
+      <div class="f-doc-cnpj ${ehCpf ? 'd-none' : ''}">${campoM('cnpj', 'cnpj', ehCpf ? '' : e.cnpj || '')}</div><div class="f-doc-cpf ${ehCpf ? '' : 'd-none'}">${campoM('cpf', 'cpf_emp', ehCpf ? e.cnpj : '')}</div>
+      <div class="mini mt-1 f-doc-dica">${ehCpf ? 'Empregador pessoa física (ex.: cartório, doméstico, profissional autônomo).' : ''}</div>`; })()}</div>
     <div class="col-sm-7"><label class="form-label lbl-cargo">Cargo</label><input class="form-control" name="cargo" maxlength="60" value="${esc(e.cargo || '')}"></div>
     <div class="col-sm-5" data-v="CLT|Servidor público|Estágio"><label class="form-label">Jornada (horas/mês)</label>${campoM('int', 'jornada', e.jornada || 220, 'maxlength="3"')}</div>
 
@@ -1886,6 +1926,13 @@ function abrirEmpresa(id, padrao = {}) {
       $('#resEmp').innerHTML = L.bruto > 0 ? (c.hol ? `Bruto ${dinheiro(L.bruto)}${L.prov ? ' + ' + dinheiro(L.prov) : ''} − descontos ${dinheiro(L.desc)} = <b class="pos">líquido ${dinheiro(L.liquido)}</b>${num(f.jornada.value) > 0 ? ` · hora ${dinheiro(r2(L.bruto / num(f.jornada.value)))}` : ''}`
         : c.pj ? `Nota ${dinheiro(L.bruto)} − impostos ${dinheiro(L.imp)} = <b class="pos">líquido ${dinheiro(L.liquido)}</b>` : `<b class="pos">${dinheiro(L.liquido)}</b> por mês`) : '<span class="mini">Informe o valor.</span>';
       $('#semBen').textContent = f.querySelectorAll('.item-ben').length ? '' : 'Nenhum benefício.';
+      // CNPJ ou CPF do empregador (PJ e MEI só com CNPJ)
+      const soCnpj = ['PJ', 'MEI'].includes(v); if (soCnpj) f.querySelector('#tdCnpj').checked = true;
+      f.querySelector('#tdCpf').disabled = soCnpj;
+      const ehCpf = f.querySelector('[name=tipo_doc]:checked').value === 'cpf';
+      f.querySelector('.f-doc-cnpj').classList.toggle('d-none', ehCpf); f.querySelector('.f-doc-cpf').classList.toggle('d-none', !ehCpf);
+      f.querySelector('.lbl-doc').textContent = ehCpf ? 'CPF do empregador' : 'CNPJ';
+      f.querySelector('.f-doc-dica').textContent = ehCpf ? 'Empregador pessoa física (ex.: cartório, doméstico, profissional autônomo).' : '';
     };
     aoMudar(at); at();
     const bx = $('#btnExcluir');
@@ -1898,8 +1945,12 @@ function abrirEmpresa(id, padrao = {}) {
     const v = f.vinculo.value, c = VINCULOS[v], nome = f.nome.value.trim(), L = liquidoDe(f);
     if (!nome) { $('#erro').textContent = 'Informe o nome.'; f.nome.focus(); return false; }
     if (DB.valor('SELECT COUNT(*) FROM empresas WHERE lower(nome)=lower(?) AND id<>?', [nome, id || 0])) { $('#erro').textContent = 'Já existe uma empresa com esse nome.'; return false; }
-    const cnpj = f.cnpj.value.replace(/\D/g, '');
-    if (cnpj && cnpj.length !== 14) { $('#erro').textContent = 'CNPJ incompleto (14 números).'; return false; }
+    const ehCpf = f.querySelector('[name=tipo_doc]:checked')?.value === 'cpf';
+    const docNum = (ehCpf ? f.cpf_emp.value : f.cnpj.value).replace(/\D/g, ''), docFmt = docNum ? (ehCpf ? f.cpf_emp.value : f.cnpj.value) : null;
+    if (ehCpf && ['PJ', 'MEI'].includes(v)) { $('#erro').textContent = v + ' precisa de CNPJ.'; return false; }
+    if (docNum && !ehCpf && !cnpjValido(docNum)) { $('#erro').textContent = docNum.length !== 14 ? 'CNPJ incompleto (14 números).' : 'CNPJ inválido: confira os números.'; return false; }
+    if (docNum && ehCpf && !cpfValido(docNum)) { $('#erro').textContent = docNum.length !== 11 ? 'CPF incompleto (11 números).' : 'CPF inválido: confira os números.'; return false; }
+    const cnpj = docNum;
     if (L.bruto > 0 && L.liquido <= 0) { $('#erro').textContent = 'Os descontos são maiores que o valor.'; return false; }
     const emDinheiro = f.elements.como.value === 'dinheiro';
     let contaId = emDinheiro ? null : Number(f.conta_id.value) || null;
@@ -1909,7 +1960,7 @@ function abrirEmpresa(id, padrao = {}) {
     const bensF = c.ben ? [...f.querySelectorAll('.item-ben')].map(r => ({ aid: Number(r.dataset.aid) || null, conta: Number(r.dataset.conta) || null, op: r.querySelector('[name=ben_op]').value, uso: r.querySelector('[name=ben_uso]').value, valor: r2(num(r.querySelector('[name=ben_valor]').value)), dia: Math.min(23, Math.max(1, int(r.querySelector('[name=ben_dia]').value) || 1)) })).filter(b => b.valor > 0) : [];
     let eid = id;
     await DB.transacao(() => {
-      const pe = [nome, cnpj ? f.cnpj.value : null, f.cargo.value.trim() || null, int(f.jornada.value) || 220, v, c.pj ? num(f.imposto_pct.value) : null];
+      const pe = [nome, docFmt, f.cargo.value.trim() || null, int(f.jornada.value) || 220, v, c.pj ? num(f.imposto_pct.value) : null];
       if (id) DB.exec('UPDATE empresas SET nome=?, cnpj=?, cargo=?, jornada=?, vinculo=?, imposto_pct=? WHERE id=?', [...pe, id]);
       else eid = DB.exec('INSERT INTO empresas(nome, cnpj, cargo, jornada, vinculo, imposto_pct) VALUES (?,?,?,?,?,?)', pe);
       if (emDinheiro) contaId = DB.valor("SELECT id FROM contas WHERE tipo='Carteira' AND ativo=1 ORDER BY id") || DB.exec("INSERT INTO contas(nome,tipo,saldo_inicial) VALUES ('Carteira','Carteira',0)");
@@ -1938,6 +1989,7 @@ function abrirEmpresa(id, padrao = {}) {
             || DB.exec("INSERT INTO contas(nome, banco, tipo, saldo_inicial) VALUES (?,?,'Benefício',0)", [`${b.op} ${b.uso}`, b.op]);
         }
         registrarExtra('empresas_extra', b.op, EMPRESAS_BENEFICIO);
+        DB.exec("UPDATE contas SET benef_pagador='empresa', benef_empresa_id=? WHERE id=?", [eid, cid]); // o cartão fica ligado à empresa
         const d = { tipo: 'R', descricao: USO_DESC[b.uso] || 'Benefício ' + b.uso, fonte: nome, valor: b.valor, forma: 'beneficio', conta_id: cid, dia: b.dia, dia_util: 1,
           categoria_id: catId('Benefícios (VR/VA)'), ativo: 1, periodo: 'mensal', empresa_id: eid };
         if (b.aid) { upsert(b.aid, d); manter.add(b.aid); }
@@ -2024,7 +2076,7 @@ function telaAssinaturas() {
     ${benefs.length ? `<div class="row g-3">${benefs.map(b => { const rec = vales.filter(v => v.conta_id === b.id), sb = saldoConta(b.id), V_ = VALES[valeDe(b)]; return `<div class="col-md-6"><div class="vale-card clicavel" style="--vc:${V_.cor}" data-acao="editarConta" data-id="${b.id}">
       <div class="d-flex align-items-center gap-2"><span class="vale-ic"><i class="bi ${V_.ic}"></i></span><div class="flex-grow-1 min-w-0"><div class="vale-tipo">${V_.rot}</div><div class="fw-semibold text-truncate">${esc(b.nome)}</div></div>
         <div class="text-end"><div class="vale-saldo ${sb < 0 ? 'neg' : ''}">${dinheiro(sb)}</div><div class="mini">saldo</div></div></div>
-      <div class="vale-info"><span><i class="bi bi-arrow-repeat"></i> ${rec.length ? rec.map(v => `${dinheiro(v.valor)} ${quando(v).toLowerCase()}${v.ativo ? '' : ' (pausada)'}`).join(' · ') : 'sem recarga mensal'}</span><span><i class="bi bi-geo-alt"></i> ${V_.onde.split(', ').slice(0, 3).join(', ')}</span></div></div></div>`; }).join('')}</div>`
+      <div class="vale-info"><span><i class="bi ${b.benef_pagador === 'outro' ? 'bi-people' : b.benef_pagador === 'eu' ? 'bi-person' : 'bi-building'}"></i> pago por <b>${esc(b.benef_pagador === 'outro' ? (b.benef_pagador_nome || 'outra pessoa') : b.benef_pagador === 'eu' ? 'você' : (empresa(b.benef_empresa_id)?.nome || (rec.find(v => v.empresa_id) ? empresa(rec.find(v => v.empresa_id).empresa_id)?.nome : '') || 'empresa'))}</b></span><span><i class="bi bi-arrow-repeat"></i> ${rec.length ? rec.map(v => `${dinheiro(v.valor)} ${quando(v).toLowerCase()}${v.ativo ? '' : ' (pausada)'}`).join(' · ') : 'sem recarga mensal'}</span><span><i class="bi bi-geo-alt"></i> ${V_.onde.split(', ').slice(0, 3).join(', ')}</span></div></div></div>`; }).join('')}</div>`
       : '<div class="vazio-bonito"><i class="bi bi-basket2"></i><div>Cadastre o cartão do VR e o do VA (Pluxee, Alelo, Ticket, VR, Flash, Caju…). Cada um tem saldo próprio, fora das contas.</div></div>'}
   </section>
 
@@ -2067,7 +2119,7 @@ function abrirSalario(id, padrao = {}) {
         <button type="button" class="btn btn-sm btn-outline-danger" data-add="D"><i class="bi bi-plus-lg"></i> Desconto</button>
         <datalist id="listaProv"><option value="Adicional noturno"><option value="Insalubridade"><option value="Periculosidade"><option value="Gratificação"><option value="Quinquênio / anuênio"><option value="Ajuda de custo"></datalist>
         <datalist id="listaDesc"><option value="INSS"><option value="IRRF"><option value="Plano de saúde"><option value="Plano odontológico"><option value="Vale-transporte"><option value="Adiantamento"><option value="Contribuição sindical"><option value="Pensão alimentícia"><option value="Empréstimo consignado"><option value="Faltas / atrasos"></datalist>
-        <div class="mini mt-2">Informe os valores como estão no seu holerite (o INSS e o IRRF não são calculados pelo app).</div>
+        <div class="mini mt-2">Informe os valores como estão no seu holerite (o INSS e o IRRF não são calculados pelo aplicativo).</div>
       </div>
       <div class="previa mt-3" id="resHol"></div>
     </div></div>
@@ -2396,7 +2448,7 @@ function statusLembrete(b, lem) {
   const baseKm = ult?.km ?? null, baseData = ult?.data ?? null;
   const proxKm = lem.intervalo_km && baseKm != null ? baseKm + lem.intervalo_km : null;
   const proxData = lem.intervalo_meses && baseData ? addMData(baseData, lem.intervalo_meses) : null;
-  if (!ult) return { st: 'sem', txt: `Nenhuma ${lem.tipo_gasto.toLowerCase()} registrada ainda — registre a última para o app calcular a próxima.`, proxKm, proxData };
+  if (!ult) return { st: 'sem', txt: `Nenhuma ${lem.tipo_gasto.toLowerCase()} registrada ainda — registre a última para o aplicativo calcular a próxima.`, proxKm, proxData };
   const faltaKm = proxKm != null ? proxKm - ka : null;
   const dias = proxData ? Math.round((pd(proxData) - pd(HOJE)) / 864e5) : null;
   const venc = (faltaKm != null && faltaKm <= 0) || (dias != null && dias <= 0);
@@ -2499,7 +2551,7 @@ function telaBem(b) {
     ['fixoBem', 'bi-calendar-event', b.tipo === 'veiculo' ? 'Seguro / fixo' : b.tipo === 'imovel' ? 'IPTU e fixos' : 'Gasto fixo', b.tipo === 'imovel' ? 'condomínio, financ.' : 'todo mês ou ano', '#7048e8']
   ]).map(([ac, ic, rot, sub, cor, pri, impar]) => `<button class="acao-bem ${pri ? 'pri' : ''} ${pri && impar ? 'span2' : ''}" style="--ac:${cor}" data-acao="${ac}" data-id="${b.id}"><span class="ab-ic"><i class="bi ${ic}"></i></span><span class="ab-txt"><b>${rot}</b><small>${sub}</small></span></button>`).join('')}</div>
   <div class="d-flex align-items-center gap-2 mb-3"><button class="btn btn-sm btn-outline-secondary" data-acao="anoAnterior" aria-label="Ano anterior"><i class="bi bi-chevron-left"></i></button><b>${ano}</b><button class="btn btn-sm btn-outline-secondary" data-acao="anoProximo" aria-label="Próximo ano"><i class="bi bi-chevron-right"></i></button></div>`;
-  const listaFixos = `<section class="painel h-100"><h2>Fixos ligados a ${esc(b.nome)}</h2>${fixos.length ? fixos.map(a => { const c = custoMensal(a); return `<div class="linha clicavel" data-acao="editarAssinatura" data-id="${a.id}"><div class="meio"><div class="t">${esc(a.descricao)}</div><div class="mini">${a.periodo === 'anual' ? `Anual · ${MESES[(a.mes || 1) - 1]}${a.parcelas_ano > 1 ? ' em ' + a.parcelas_ano + 'x' : ''}` : 'Mensal'}${a.ativo ? '' : ' · pausado'}</div></div><div class="valor ${a.tipo === 'R' ? 'pos' : ''}">${a.tipo === 'R' ? '+ ' : ''}${dinheiro(a.periodo === 'anual' ? c.anual : c.total)}<div class="mini">${a.periodo === 'anual' ? 'por ano' : 'por mês'}</div></div></div>`; }).join('') : `<p class="mini mb-0">${b.tipo === 'veiculo' ? 'Use “IPVA e licenciamento (SP)”: as datas saem do final da placa. O seguro você cadastra em “Seguro / outro fixo”.' : b.tipo === 'imovel' ? 'Cadastre IPTU (anual), condomínio, financiamento ou aluguel: o app lança e avisa antes do vencimento.' : 'Nenhum gasto fixo.'}</p>`}</section>`;
+  const listaFixos = `<section class="painel h-100"><h2>Fixos ligados a ${esc(b.nome)}</h2>${fixos.length ? fixos.map(a => { const c = custoMensal(a); return `<div class="linha clicavel" data-acao="editarAssinatura" data-id="${a.id}"><div class="meio"><div class="t">${esc(a.descricao)}</div><div class="mini">${a.periodo === 'anual' ? `Anual · ${MESES[(a.mes || 1) - 1]}${a.parcelas_ano > 1 ? ' em ' + a.parcelas_ano + 'x' : ''}` : 'Mensal'}${a.ativo ? '' : ' · pausado'}</div></div><div class="valor ${a.tipo === 'R' ? 'pos' : ''}">${a.tipo === 'R' ? '+ ' : ''}${dinheiro(a.periodo === 'anual' ? c.anual : c.total)}<div class="mini">${a.periodo === 'anual' ? 'por ano' : 'por mês'}</div></div></div>`; }).join('') : `<p class="mini mb-0">${b.tipo === 'veiculo' ? 'Use “IPVA e licenciamento (SP)”: as datas saem do final da placa. O seguro você cadastra em “Seguro / outro fixo”.' : b.tipo === 'imovel' ? 'Cadastre IPTU (anual), condomínio, financiamento ou aluguel: o aplicativo lança e avisa antes do vencimento.' : 'Nenhum gasto fixo.'}</p>`}</section>`;
   const historico = `<section class="painel"><h2>Histórico de ${esc(b.nome)}</h2>${movs.length ? movs.slice(0, 60).map(m => `<div class="linha clicavel" data-acao="editarLancamento" data-id="${m.id}">
       <div class="ic"><i class="bi ${m.tipo === 'R' ? 'bi-cash' : m.tipo_gasto === 'Combustível' ? 'bi-fuel-pump' : /óleo|Revisão|Manutenção|Peças/.test(m.tipo_gasto || '') ? 'bi-tools' : m.tipo_gasto === 'Pneu' ? 'bi-pneu' : ehImposto(m.tipo_gasto) ? 'bi-bank2' : 'bi-receipt'}"></i></div>
       <div class="meio"><div class="t">${esc(m.descricao)}</div><div class="mini">${rotData(m.data)} · ${esc(m.tipo_gasto || m.cat_nome || '')}${m.km ? ' · ' + m.km.toLocaleString('pt-BR') + ' km' : ''}${m.litros ? ' · ' + fmtMasc('lt', m.litros) : ''}${m.n_itens ? ' · ' + m.n_itens + ' item(ns)' : ''}</div></div>
@@ -2521,13 +2573,13 @@ function telaBem(b) {
     <div class="row g-3 mb-3">
       <div class="col-lg-6"><section class="painel h-100"><div class="d-flex justify-content-between align-items-center mb-2"><h2 class="mb-0"><i class="bi bi-tools me-1"></i>Manutenção</h2><button class="btn btn-sm btn-outline-dark" data-acao="novoLembrete" data-id="${b.id}"><i class="bi bi-plus-lg"></i> Lembrete</button></div>
         ${lems.length ? lems.map(l => { const s = statusLembrete(b, l); return `<div class="linha clicavel ${l.ativo ? '' : 'opacity-50'}" data-acao="editarLembrete" data-id="${l.id}"><div class="meio"><div class="t">${esc(l.tipo_gasto)} ${seloSt(s.st)}</div><div class="mini">A cada ${[l.intervalo_km ? l.intervalo_km.toLocaleString('pt-BR') + ' km' : '', l.intervalo_meses ? l.intervalo_meses + ' meses' : ''].filter(Boolean).join(' ou ')} · ${esc(s.txt)}</div></div></div>`; }).join('')
-          : '<p class="mini mb-0">Crie lembretes de troca de óleo, revisão, corrente, filtro… com o intervalo do manual do seu veículo (por km e/ou meses). O app avisa quando estiver perto.</p>'}
+          : '<p class="mini mb-0">Crie lembretes de troca de óleo, revisão, corrente, filtro… com o intervalo do manual do seu veículo (por km e/ou meses). O aplicativo avisa quando estiver perto.</p>'}
       </section></div>
       <div class="col-lg-6"><section class="painel h-100"><h2><i class="bi bi-pneu me-1"></i>Pneus</h2>
         ${pneus.length ? pneus.map(p => `<div class="linha clicavel" data-acao="editarLancamento" data-id="${p.m.id}"><div class="meio"><div class="t">${esc(p.pos)} ${seloSt(p.st)}</div>
           <div class="mini">Trocado em ${rotData(p.m.data)}${p.m.km != null ? ' aos ' + p.m.km.toLocaleString('pt-BR') + ' km' : ''}${p.rodado != null ? ' · rodou ' + p.rodado.toLocaleString('pt-BR') + ' km' : ''}${p.vida ? ' de ' + p.vida.toLocaleString('pt-BR') + ' km de vida útil' : ''}</div>
           ${p.pct != null ? `<div class="progress mt-1" style="height:6px"><div class="progress-bar ${p.pct >= 100 ? 'bg-danger' : p.pct >= 85 ? 'bg-warning' : 'bg-success'}" style="width:${p.pct.toFixed(0)}%"></div></div>` : ''}</div></div>`).join('')
-          : '<p class="mini mb-0">Registre a troca de pneu como gasto (tipo “Pneu”), com o km, a posição e a vida útil estimada. O app acompanha o desgaste.</p>'}
+          : '<p class="mini mb-0">Registre a troca de pneu como gasto (tipo “Pneu”), com o km, a posição e a vida útil estimada. O aplicativo acompanha o desgaste.</p>'}
       </section></div>
     </div>
     <div class="row g-3 mb-3">
@@ -2570,7 +2622,7 @@ function telaBem(b) {
         <div class="row g-2"><div class="col-6 col-md-4"><div class="kpi"><span>Fim do contrato</span><b class="${diasFim != null && diasFim <= 60 ? 'neg' : ''}">${b.contrato_fim ? rotData(b.contrato_fim) : '—'}</b><span>${diasFim != null ? (diasFim < 0 ? 'vencido' : 'faltam ' + diasFim + ' dias') : 'informe em Editar'}</span></div></div>
         <div class="col-6 col-md-4"><div class="kpi"><span>Reajuste anual</span><b>${b.reajuste_mes ? MESES_LONGOS[b.reajuste_mes - 1] : '—'}</b><span>${esc(b.indice_reajuste || '')}</span></div></div>
         <div class="col-12 col-md-4"><div class="kpi"><span>${b.uso === 'Moro de aluguel' ? 'Aluguel pago' : 'Aluguel recebido'} em ${ano}</span><b class="${b.uso === 'Moro de aluguel' ? 'neg' : 'pos'}">${dinheiro(b.uso === 'Moro de aluguel' ? dAno.filter(m => /aluguel/i.test(m.tipo_gasto || m.descricao)).reduce((s, m) => s + m.total, 0) : recAno)}</b></div></div></div>
-        <p class="mini mt-2 mb-0">${b.uso === 'Moro de aluguel' ? 'Cadastre o aluguel em “IPTU / condomínio / fixo” (mensal, tipo “Aluguel pago”).' : 'Cadastre o aluguel recebido no botão “Aluguel recebido”: entra todo mês como renda deste imóvel.'} O app avisa 60 dias antes do fim do contrato e no mês do reajuste.</p></section>`;
+        <p class="mini mt-2 mb-0">${b.uso === 'Moro de aluguel' ? 'Cadastre o aluguel em “IPTU / condomínio / fixo” (mensal, tipo “Aluguel pago”).' : 'Cadastre o aluguel recebido no botão “Aluguel recebido”: entra todo mês como renda deste imóvel.'} O aplicativo avisa 60 dias antes do fim do contrato e no mês do reajuste.</p></section>`;
     }
     return cab + `
     <div class="row g-3 mb-3">
@@ -2796,7 +2848,7 @@ function abrirIpvaLic(bemId) {
       else if (modo === 'fev') txt = `IPVA: <b>${pad(dia)}/02/${anoIpva}</b> · ${v > 0 ? dinheiro(v) : 'informe o valor'}`;
       else txt = `IPVA: ${modo}x de ${v > 0 ? dinheiro(dividir(v, Number(modo), 0)[0]) : '—'}, todo dia <b>${dia}</b>, de janeiro a ${MESES_LONGOS[Number(modo) - 1]} de ${anoIpva}`;
       txt += f.com_lic.checked ? `<br>Licenciamento: até o fim de <b>${MESES_LONGOS[mLic - 1]}</b> de cada ano · ${dinheiro(num(f.lic_valor.value))}` : '';
-      $('#previa').innerHTML = txt + (di.estimado ? `<br><span class="mini">Data do IPVA ${anoIpva} estimada pelo padrão de SP; confira quando a Sefaz-SP divulgar.</span>` : '') + '<br><span class="mini">Todo ano o app lança de novo sozinho, com as datas recalculadas pelo final da placa, e avisa 30 dias antes de cada vencimento.</span>';
+      $('#previa').innerHTML = txt + (di.estimado ? `<br><span class="mini">Data do IPVA ${anoIpva} estimada pelo padrão de SP; confira quando a Sefaz-SP divulgar.</span>` : '') + '<br><span class="mini">Todo ano o aplicativo lança de novo sozinho, com as datas recalculadas pelo final da placa, e avisa 30 dias antes de cada vencimento.</span>';
     };
     aoMudar(at); at();
   }, async f => {
@@ -2880,7 +2932,7 @@ function abrirColarCalendario(anoIni) {
     }); semanas();
     const bx = $('#btnExcluir');
     if (bx) bx.onclick = async () => {
-      if (!confirm(`Excluir o calendário importado de ${ano0}? As datas voltam ao ${IPVA_SP_OFICIAL[ano0] ? 'calendário oficial do app' : 'cálculo estimado'}.`)) return;
+      if (!confirm(`Excluir o calendário importado de ${ano0}? As datas voltam ao ${IPVA_SP_OFICIAL[ano0] ? 'calendário oficial do aplicativo' : 'cálculo estimado'}.`)) return;
       await DB.transacao(() => { DB.exec('DELETE FROM config WHERE chave IN (?,?)', ['cfg.ipva_sp_' + ano0, 'cfg.ipva_sp_' + ano0 + '_meta']); });
       fecharJanela(); aviso('Importação excluída.'); render();
     };
@@ -2953,7 +3005,7 @@ function abrirLembrete(bemId, id) {
   const opts = ['Troca de óleo', 'Revisão', 'Manutenção preventiva', 'Pneu', 'Filtro de ar', 'Filtro de combustível', 'Corrente / relação', 'Correia', 'Fluido de freio', 'Pastilhas de freio', 'Velas', 'Bateria', 'Alinhamento e balanceamento', 'Lavagem'];
   const corpo = `<div class="row g-3">
     <div class="col-12"><label class="form-label">Lembrete de</label><input class="form-control" name="tipo_gasto" list="listaLem" maxlength="40" value="${esc(l.tipo_gasto)}"><datalist id="listaLem">${opts.map(o => `<option value="${o}">`).join('')}</datalist>
-      <div class="mini mt-1">O app procura o último gasto de ${esc(b.nome)} com este mesmo “tipo de gasto” para calcular a próxima vez.</div></div>
+      <div class="mini mt-1">O aplicativo procura o último gasto de ${esc(b.nome)} com este mesmo “tipo de gasto” para calcular a próxima vez.</div></div>
     <div class="col-6"><label class="form-label">A cada (km)</label>${campoM('km', 'intervalo_km', l.intervalo_km ?? '', 'maxlength="6"')}</div>
     <div class="col-6"><label class="form-label">ou a cada (meses)</label>${campoM('int', 'intervalo_meses', l.intervalo_meses ?? '', 'maxlength="2"')}</div>
     <div class="col-12"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="chkLemA" name="ativo" ${l.ativo ? 'checked' : ''}><label class="form-check-label" for="chkLemA">Ativo</label></div></div>
@@ -3147,7 +3199,7 @@ function telaGastos() {
       <div class="fig-pct"><span style="width:${(cats[0][1] / total * 100).toFixed(1)}%"></span></div>` : '<div>Sem gastos no período.</div>'}</div><i class="bi ${cats.length ? iconeCategoria(cats[0][0]) : 'bi-pie-chart'} fig-marca"></i></div></div>
   </div>
   <div class="row g-3">
-    <div class="col-lg-7"><section class="painel h-100"><h2>Ranking das categorias</h2>
+    <div class="col-lg-7"><section class="painel h-100"><h2>Categorias que mais pesam</h2>
       ${cats.length ? cats.map(([n, v], i) => { const vr = var_(v, ga[n] || 0); return `<div class="linha clicavel" data-acao="detalheCategoria" data-id="${esc(n)}">
         <div class="position-relative">${icCat(n, 40)}<span class="rank-cat">${i + 1}º</span></div>
         <div class="meio"><div class="d-flex justify-content-between gap-2"><span class="t">${esc(n)}</span><span class="valor fw-semibold">${dinheiro(v)}</span></div>
@@ -3257,7 +3309,7 @@ function gerarNotificacoes() {
   }
   // backup
   const ult = cfg('ultimo_backup', null), temDados = DB.valor('SELECT COUNT(*) FROM lancamentos') > 0;
-  if (temDados && (!ult || diasEntre(ult, HOJE) > 7)) add(`backup-${ult || 'nunca'}`, 'info', 'bi-cloud-arrow-down', 'Faça um backup', ult ? `O último foi em ${rotData(ult)}.` : 'Você ainda não baixou nenhum backup. Os dados ficam só neste aparelho.', { tela: 'ajustes' });
+  if (temDados && (!ult || diasEntre(ult, HOJE) > 7)) add(`backup-${ult || 'nunca'}`, 'info', 'bi-cloud-arrow-down', 'Faça uma cópia de segurança', ult ? `O último foi em ${rotData(ult)}.` : 'Você ainda não baixou nenhuma cópia de segurança. Os dados ficam só neste aparelho.', { tela: 'ajustes' });
   const lidas = new Set(DB.todos('SELECT chave FROM notificacoes_lidas').map(x => x.chave));
   const ordem = { perigo: 0, aviso: 1, info: 2 };
   return N.filter(n => !lidas.has(n.chave)).sort((a, b) => ordem[a.nivel] - ordem[b.nivel]);
@@ -3388,14 +3440,14 @@ const ROT_BK = { manual: ['bi-shield-check', 'Feito por você'], 'automático': 
 const fmtTam = b => b > 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
 async function carregarBackups() {
   const el = document.getElementById('listaBackups'); if (!el) return;
-  let l = []; try { l = await DB.backupsListar(); } catch (e) { el.innerHTML = '<p class="mini mb-0">Este navegador não permite guardar backups.</p>'; return; }
+  let l = []; try { l = await DB.backupsListar(); } catch (e) { el.innerHTML = '<p class="mini mb-0">Este navegador não permite guardar cópias de segurança.</p>'; return; }
   el.innerHTML = l.length ? l.map(x => { const d = new Date(x.data), [ic, rot] = ROT_BK[x.motivo] || ['bi-archive', x.motivo];
     return `<div class="linha"><div class="ic"><i class="bi ${ic}"></i></div><div class="meio"><div class="t">${d.toLocaleDateString('pt-BR')} às ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</div>
       <div class="mini">${esc(rot)} · ${x.lancamentos} lançamento(s) · ${fmtTam(x.tam)}</div></div>
       <div class="d-flex gap-1 flex-none"><button class="btn btn-sm btn-outline-success btn-ic" data-acao="backupRestaurar" data-id="${x.id}" title="Restaurar"><i class="bi bi-arrow-counterclockwise"></i>Restaurar</button>
       <button class="btn btn-sm btn-outline-secondary btn-ic" data-acao="backupBaixar" data-id="${x.id}" title="Baixar"><i class="bi bi-download"></i>Baixar</button>
       <button class="btn btn-sm btn-outline-danger btn-ic" data-acao="backupExcluir" data-id="${x.id}" title="Excluir"><i class="bi bi-trash"></i>Excluir</button></div></div>`; }).join('')
-    : '<p class="mini mb-0 vazio-p">Nenhum backup ainda. Toque em “Fazer agora”.</p>';
+    : '<p class="mini mb-0 vazio-p">Nenhuma cópia ainda. Toque em “Fazer agora”.</p>';
 }
 function blocoLogos() {
   const bancos = [...new Set([...meusBancos(), ...DB.todos('SELECT banco FROM contas WHERE banco IS NOT NULL UNION SELECT banco FROM cartoes WHERE banco IS NOT NULL').map(x => x.banco)])];
@@ -3535,7 +3587,7 @@ function abrirPlano(id, tipoNovo, padrao = {}) {
     <div class="col-12"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="chkCopart" name="coparticipacao" ${p.coparticipacao ? 'checked' : ''}><label class="form-check-label" for="chkCopart">Tem coparticipação (paga uma parte de consultas e exames)</label></div></div>
     <div class="col-12"><div class="painel"><div class="fw-semibold mb-2"><i class="bi bi-cash-stack me-1"></i>Mensalidade</div><div class="row g-2">
       <div class="col-12"><label class="form-label d-block">Quem paga</label><div class="btn-group seg-check w-100" role="group">
-        ${[['eu', 'bi-person', 'Eu'], ['empresa', 'bi-buildings', 'Empresa'], ['outro', 'bi-people', 'Outra pessoa']].map(([v, ic, n]) => `<input type="radio" class="btn-check" name="pagador" id="pgd_${v}" value="${v}" ${(p.pagador || 'eu') === v ? 'checked' : ''}><label class="btn btn-outline-dark" for="pgd_${v}"><i class="bi ${ic} me-1"></i>${n}</label>`).join('')}</div></div>
+        ${[['eu', 'bi-person', 'Eu'], ['empresa', 'bi-buildings', 'Empresa'], ['outro', 'bi-people', 'Terceiros']].map(([v, ic, n]) => `<input type="radio" class="btn-check" name="pagador" id="pgd_${v}" value="${v}" ${(p.pagador || 'eu') === v ? 'checked' : ''}><label class="btn btn-outline-dark" for="pgd_${v}"><i class="bi ${ic} me-1"></i>${n}</label>`).join('')}</div></div>
       <div class="col-12 f-pgd-empresa"><label class="form-label">Empresa que paga</label><select class="form-select" name="empresa_paga">${empresas().map(e => `<option value="${e.id}" ${e.id == p.empresa_id ? 'selected' : ''}>${esc(e.nome)}</option>`).join('') || '<option value="">Cadastre a empresa em Salário e fixos</option>'}</select></div>
       <div class="f-pgd-outro col-12"><div class="row g-2">${campoOutro('pagador_nome', 'Pessoa', [[null, pessoasCad().map(x => x.nome)]], p.pagador_nome || (pessoasCad()[0]?.nome || ''), { rotOutro: 'Outra pessoa (digitar)', rotCampo: 'Nome', ph: 'Ex.: Pai' })}</div></div>
       <div class="col-6"><label class="form-label lbl-valor-plano">Valor por mês</label>${campoM('dinheiro', 'valor', p.valor)}</div>
@@ -3808,7 +3860,7 @@ function parseValorBR(s) {
   if (s == null) return NaN;
   let t = String(s).replace(/R\$/gi, '').replace(/\s/g, '').replace('−', '-');
   if (!t) return NaN;
-  const neg = t.startsWith('-') || t.endsWith('-') || /^\(.*\)$/.test(t);
+  const neg = t.startsWith('-') || t.endsWith('-') || /^\(.*\)$/.test(t) || /(?:\d)(d|db|deb)$/i.test(t);
   t = t.replace(/[^\d.,]/g, '');
   if (!t) return NaN;
   const lc = t.lastIndexOf(','), ld = t.lastIndexOf('.');
@@ -3818,8 +3870,11 @@ function parseValorBR(s) {
   const v = parseFloat(t);
   return isFinite(v) ? (neg ? -v : v) : NaN;
 }
-function parseDataBR(s) {
+const MESES_ABR = { jan: 1, fev: 2, feb: 2, mar: 3, abr: 4, apr: 4, mai: 5, may: 5, jun: 6, jul: 7, ago: 8, aug: 8, set: 9, sep: 9, out: 10, oct: 10, nov: 11, dez: 12, dec: 12 };
+function parseDataBR(s, anoRef) {
   s = String(s || '').trim(); let m, y, mo, d;
+  if ((m = normTxt(s).match(/^(\d{1,2})[\s/.-]*(jan|fev|feb|mar|abr|apr|mai|may|jun|jul|ago|aug|set|sep|out|oct|nov|dez|dec)[a-z]*\.?[\s/.-]*(\d{2,4})?/))) { d = +m[1]; mo = MESES_ABR[m[2]]; y = m[3] ? (+m[3] < 100 ? 2000 + +m[3] : +m[3]) : (anoRef || +HOJE.slice(0, 4)); return mo && d >= 1 && d <= 31 ? y + '-' + pad(mo) + '-' + pad(d) : null; }
+  if ((m = s.match(/^(\d{1,2})\/(\d{1,2})$/))) { d = +m[1]; mo = +m[2]; y = anoRef || +HOJE.slice(0, 4); if (!anoRef && (y + '-' + pad(mo) + '-' + pad(d)) > addDias(HOJE, 60)) y--; return mo >= 1 && mo <= 12 && d >= 1 && d <= 31 ? y + '-' + pad(mo) + '-' + pad(d) : null; }
   if ((m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) [y, mo, d] = [+m[1], +m[2], +m[3]];
   else if ((m = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})/))) [d, mo, y] = [+m[1], +m[2], +m[3] < 100 ? 2000 + +m[3] : +m[3]];
   else if ((m = s.match(/^(\d{4})(\d{2})(\d{2})/))) [y, mo, d] = [+m[1], +m[2], +m[3]];
@@ -3835,6 +3890,7 @@ function lerParcela(txtParc, desc) {
   return x >= 1 && y >= 2 && x <= y && y <= 48 ? { x, y } : null;
 }
 const baseDesc = s => normTxt(String(s || '').replace(/[-–]?\s*parc(?:ela)?\.?\s*\d{1,2}\s*(?:\/|de)\s*\d{1,2}/ig, '').replace(/\(?\b\d{1,2}\/\d{1,2}\)?\s*$/, '').replace(/^iof\/taxas – /i, '')).replace(/[^a-z0-9]/g, '').slice(0, 14);
+const descCheia = s => normTxt(String(s || '').replace(/[-–]?\s*parc(?:ela)?\.?\s*\d{1,2}\s*(?:\/|de)\s*\d{1,2}/ig, '')).replace(/^(pix (enviado|recebido|emitido)|transferencia (enviada|recebida)( pelo pix)?|compra no debito|compra debito|pagamento|pagto|pag) */, '').replace(/[^a-z0-9]/g, '');
 
 function parseCSV(txt) {
   const linhas = txt.split(/\r?\n/).filter(l => l.trim());
@@ -3853,13 +3909,29 @@ function parseCSV(txt) {
   return linhas.map(dividir);
 }
 const SINONIMOS = {
-  data: ['data de compra', 'data da compra', 'data', 'date', 'data lancamento', 'data do lancamento', 'data movimento', 'dt'],
-  desc: ['descricao', 'title', 'titulo', 'historico', 'estabelecimento', 'description', 'lancamento', 'memo', 'detalhe', 'detalhes'],
-  valor: ['valor (em r$)', 'valor em r$', 'valor (r$)', 'valor r$', 'valor', 'amount', 'quantia'],
-  parcela: ['parcela', 'parcelas', 'installment'],
-  categoria: ['categoria', 'category'],
-  id: ['identificador', 'id', 'fitid', 'codigo']
+  data: ['data de compra', 'data da compra', 'data', 'date', 'release_date', 'transaction_date', 'data lancamento', 'data do lancamento', 'data de lancamento', 'data lanc.', 'data lanc', 'dt. lancamento', 'dt lancamento', 'data movimento', 'data mov.', 'data mov', 'data da transacao', 'data transacao', 'data operacao', 'dt'],
+  desc: ['descricao', 'title', 'titulo', 'historico', 'transaction_type', 'description', 'estabelecimento', 'description', 'descricao do lancamento', 'lancamento', 'memo', 'detalhe', 'detalhes', 'complemento', 'transacao', 'movimentacao'],
+  valor: ['valor (em r$)', 'valor em r$', 'valor (r$)', 'valor r$', 'valor', 'amount', 'transaction_net_amount', 'net_amount', 'quantia', 'valor lancamento', 'valor da transacao'],
+  credito: ['credito (r$)', 'credito', 'creditos', 'entrada', 'entradas', 'valor credito'],
+  debito: ['debito (r$)', 'debito', 'debitos', 'saida', 'saidas', 'valor debito'],
+  natureza: ['tipo lancamento', 'tipo de lancamento', 'tipo transacao', 'tipo de transacao', 'deb/cred', 'deb./cred.', 'd/c', 'c/d', 'natureza', 'entrada/saida', 'sinal'],
+  parcela: ['parcela', 'parcelas', 'installment', 'nº parcela', 'n parcela'],
+  categoria: ['categoria', 'category', 'ramo', 'segmento'],
+  id: ['identificador', 'id', 'reference_id', 'fitid', 'codigo', 'n° documento', 'nº documento', 'documento', 'docto.', 'docto', 'nr. doc.']
 };
+// nome da coluna do arquivo em português (bancos que exportam em inglês, ex.: Nubank "date, title, amount")
+const COL_PT = { release_date: 'Data', transaction_date: 'Data', transaction_type: 'Descrição', transaction_net_amount: 'Valor', net_amount: 'Valor', reference_id: 'Identificador', partial_balance: 'Saldo', date: 'Data', title: 'Descrição', amount: 'Valor', description: 'Descrição', category: 'Categoria', installment: 'Parcela', installments: 'Parcelas', id: 'Identificador', type: 'Tipo', balance: 'Saldo', value: 'Valor', memo: 'Descrição' };
+const nomeColuna = (h, i) => { const k = normTxt(h || ''); return COL_PT[k] ? COL_PT[k] + ' (' + h + ')' : (h || 'Coluna ' + (i + 1)); };
+// arquivo sem cabeçalho (ex.: alguns extratos Itaú): descobre data, valor e descrição pelo conteúdo
+function adivinharColunas(rows) {
+  const am = rows.filter(r => r.length > 1).slice(0, 40), n = Math.max(0, ...am.map(r => r.length)), map = {};
+  const taxa = (i, f) => am.filter(r => f(r[i])).length / (am.length || 1);
+  const cols = Array.from({ length: n }, (_, i) => i);
+  const dat = cols.map(i => [i, taxa(i, x => !!parseDataBR(x))]).sort((a, b) => b[1] - a[1])[0]; if (dat && dat[1] > .6) map.data = dat[0];
+  const val = cols.filter(i => i !== map.data).map(i => [i, taxa(i, x => /^[\s(+-]*(R\$)?\s*-?[\d.]+,\d{2}\s*[-)CD]?$|^-?\d+\.\d{2}$/i.test(String(x || '').trim()))]).sort((a, b) => b[1] - a[1])[0]; if (val && val[1] > .6) map.valor = val[0];
+  const des = cols.filter(i => i !== map.data && i !== map.valor).map(i => [i, am.reduce((a, r) => a + String(r[i] || '').replace(/[\d.,\s-]/g, '').length, 0)]).sort((a, b) => b[1] - a[1])[0]; if (des && des[1] > 0) map.desc = des[0];
+  return map;
+}
 function detectarColunas(cab) {
   const n = cab.map(normTxt), usado = new Set(), map = {};
   for (const passe of ['exato', 'parcial']) {
@@ -3885,6 +3957,7 @@ function parseOFX(txt) {
 }
 
 const PALAVRAS_CAT = [
+  [/parcelamento de fatura|parcelamento da fatura|fatura parcelada/, 'Renegociação'],
   [/\biof\b|tarifa|anuidade|encargo|juros|multa/, 'Taxas e IOF'],
   [/posto|combust|gasolina|etanol|diesel|shell|ipiranga|petrobras|\bbr mania/, 'Combustível'],
   [/vivo|claro|tim |\boi |internet|net servicos|celular|recarga cel/, 'Celular e internet'],
@@ -3903,8 +3976,9 @@ const PALAVRAS_CAT = [
   [/\bplr\b|bonus|participacao nos lucros/, 'PLR e bônus'],
   [/fgts|seguro.desemprego/, 'FGTS e seguro-desemprego'],
   [/cashback|premio|sorteio/, 'Cashback e prêmios'],
+  [/mercado ?livre|mercadolivre|mercado ?pago|\bmeli\b|amazon(?! ?prime)|shopee|shein|aliexpress|magalu|magazine luiza|americanas|casas bahia|temu\b/, 'Compras'],   // lojas online antes de "mercado"
   [/ifood|restaur|lanchon|padaria|pizz|burger|mc ?donald|bk |cafe|bar |rappi|outback|subway|lanches/, 'Alimentação'],
-  [/mercado|supermerc|atacad|assai|carrefour|hortifruti|pao de acucar|sacolao|extra /, 'Mercado'],
+  [/(super|hiper|mini)?mercado(?! ?(livre|pago|\*))|supermerc|mercearia|atacad|assai|carrefour|hortifruti|pao de acucar|sacolao|extra |tenda atacado|savegnago|confianca/, 'Mercado'],
   [/uber|99app|\b99\b|estacion|pedagio|sem parar|conectcar|veloe|metro|onibus|cabify/, 'Transporte'],
   [/netflix|spotify|chatgpt|openai|disney|hbo|max\.com|prime video|amazon prime|youtube|google one|icloud|apple\.com|deezer|globoplay|paramount|microsoft|adobe|canva|claude|anthropic/, 'Assinaturas'],
   [/farmac|drogar|droga|raia|pacheco|hospital|clinic|laborat|unimed|odonto|medic/, 'Saúde'],
@@ -3923,6 +3997,7 @@ function adivinharCategoria(desc, catArq, tipo) {
   for (const [re, nome] of PALAVRAS_CAT) if (re.test(t)) { const id = catId(nome); if (id) return id; }
   return catId(tipo === 'R' ? 'Outros' : 'Outros');
 }
+const RE_SALDO = /^(saldo|s a l d o|saldo anterior|saldo do dia|saldo final|saldo inicial|saldo disponivel|saldo bloqueado|total|subtotal|total da fatura|total de|limite)\b/;
 const RE_PAGAMENTO = /pagamento (recebido|de fatura|da fatura|efetuado|fatura)|pgto\.? ?fatura|pag\.? fatura|pagto fatura|pagamento cartao|pagamento de cartao/i;
 
 let IMP = null;
@@ -3932,9 +4007,10 @@ function abrirImportacao(destinoInicial, faturaInicial) {
   IMP = { nome: '', tipo: '', linhas: [], cab: [], map: {}, ofxCartao: false, dest: destinoInicial || (cs[0] ? 'cartao:' + cs[0].id : 'conta:' + ac[0].id), conv: null, convManual: false, fat: faturaInicial || null, futuras: true, marc: null };
   const corpo = `
   <div class="row g-3 align-items-end">
-    <div class="col-md-6"><label class="form-label">Arquivo (.csv ou .ofx)</label>
-      <input type="file" class="form-control" id="impArq" accept=".csv,.ofx,.qfx,.txt,text/csv"></div>
-    <div class="col-md-6"><label class="form-label">Importar para</label><select class="form-select" id="impDest">
+    <div class="col-md-6"><label class="form-label">Arquivo do banco</label>
+      <label class="imp-drop" id="impDrop"><input type="file" id="impArq" accept=".csv,.ofx,.qfx,.txt,text/csv" hidden>
+        <span class="imp-drop-ic"><i class="bi bi-file-earmark-arrow-up"></i></span><span class="imp-drop-txt"><b id="impArqNome">Escolher arquivo</b><small id="impArqInfo">CSV ou OFX · toque ou arraste aqui</small></span></label></div>
+    <div class="col-md-6"><label class="form-label">Importar para <span class="imp-auto d-none" id="impAuto"><i class="bi bi-magic"></i> detectado pelo arquivo</span></label><select class="form-select imp-dest" id="impDest">
       ${cs.length ? `<optgroup label="Cartões (fatura)">${cs.map(c => `<option value="cartao:${c.id}">${esc(c.nome)}${c.final4 ? ' •••• ' + esc(c.final4) : ''}</option>`).join('')}</optgroup>` : ''}
       ${ac.length ? `<optgroup label="Contas (extrato)">${ac.map(a => `<option value="conta:${a.id}">${esc(a.nome)}</option>`).join('')}</optgroup>` : ''}
     </select></div>
@@ -3944,22 +4020,32 @@ function abrirImportacao(destinoInicial, faturaInicial) {
   <div class="text-danger small mt-2" id="erro"></div>`;
   abrirJanela('Importar fatura ou extrato', corpo, `<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button><button type="submit" class="btn btn-warning fw-semibold" id="impBtn" disabled>Importar</button>`, f => {
     $('#impDest').value = IMP.dest;
+    const dz = $('#impDrop');
+    ['dragenter', 'dragover'].forEach(t => dz.addEventListener(t, ev => { ev.preventDefault(); dz.classList.add('sobre'); }));
+    ['dragleave', 'drop'].forEach(t => dz.addEventListener(t, ev => { ev.preventDefault(); dz.classList.remove('sobre'); }));
+    dz.addEventListener('drop', ev => { const fl = ev.dataTransfer.files[0]; if (fl) carregarArquivoImp(fl); });
     aoMudar(async e => {
       const t = e && e.target; if (!t) return;
       if (t.id === 'impArq' && e.type === 'change' && t.files[0]) await carregarArquivoImp(t.files[0]);
-      else if (t.id === 'impDest') { IMP.dest = t.value; IMP.fat = null; if (!IMP.convManual) IMP.conv = null; IMP.marc = null; renderImp(); }
+      else if (t.id === 'impDest') { $('#impAuto').classList.add('d-none'); IMP.dest = t.value; IMP.fat = null; if (!IMP.convManual) IMP.conv = null; IMP.marc = null; renderImp(); }
       else if (t.dataset.map) { IMP.map[t.dataset.map] = t.value === '' ? null : Number(t.value); IMP.marc = null; renderImp(); }
       else if (t.id === 'impConv') { IMP.conv = t.value; IMP.convManual = true; IMP.marc = null; renderImp(); }
       else if (t.id === 'impFat') { IMP.fat = t.value; IMP.marc = null; renderImp(); }
       else if (t.id === 'impFut') { IMP.futuras = t.checked; renderImpPrevia(); }
-      else if (t.id === 'impTodos') { IMP.marc = IMP.marc.map((m, i) => IMP.linhasCalc[i].valida ? t.checked : false); renderImpPrevia(); }
+      else if (t.id === 'impTodos') { IMP.marc = IMP.marc.map((m, i) => IMP.linhasCalc[i].valida && !IMP.linhasCalc[i].dup ? t.checked : false); renderImpPrevia(); }
       else if (t.dataset.lin != null) { IMP.marc[Number(t.dataset.lin)] = t.checked; atualizarBotaoImp(); }
+      else if (t.dataset.catlin != null && e.type === 'change') { IMP.catMan = IMP.catMan || {}; IMP.catMan[Number(t.dataset.catlin)] = Number(t.value); IMP.linhasCalc[Number(t.dataset.catlin)].cat = Number(t.value); renderImpPrevia(); }
     });
   }, salvarImportacao, true);
 }
 async function carregarArquivoImp(file) {
   const txt = await lerTextoArquivo(file);
-  IMP.nome = file.name; IMP.marc = null; IMP.fat = null;
+  IMP.nome = file.name; IMP.marc = null; IMP.fat = null; IMP.catMan = {};
+  { const ma = String(file.name).match(/(20\d{2})/); IMP.anoRef = ma ? +ma[1] : null; }
+  if (/\.(xlsx?|pdf|ods)$/i.test(file.name)) { $('#erro').textContent = 'Este aplicativo lê arquivos CSV e OFX. No aplicativo ou site do banco, escolha exportar o extrato/fatura em CSV ou OFX (às vezes aparece como "Money", "Quicken" ou "Excel CSV").'; return; }
+  $('#erro').textContent = '';
+  $('#impArqNome').textContent = file.name; $('#impArqInfo').textContent = (file.size / 1024).toFixed(1).replace('.', ',') + ' KB · toque para trocar';
+  $('#impDrop').classList.add('ok');
   if (/<OFX>|<STMTTRN>/i.test(txt) || /\.(ofx|qfx)$/i.test(file.name)) {
     const o = parseOFX(txt);
     IMP.tipo = 'ofx'; IMP.linhas = o.linhas; IMP.ofxCartao = o.cartao; IMP.conv = 'neg_despesa'; IMP.convManual = true;
@@ -3967,103 +4053,202 @@ async function carregarArquivoImp(file) {
     $('#impDest').value = IMP.dest;
   } else {
     const rows = parseCSV(txt);
-    let h = rows.slice(0, 20).findIndex(r => { const m = detectarColunas(r); return m.data != null && m.valor != null; });
+    let h = rows.slice(0, 30).findIndex(r => { const m = detectarColunas(r); return m.data != null && (m.valor != null || m.credito != null || m.debito != null); });
     IMP.tipo = 'csv';
-    if (h < 0) { h = -1; IMP.cab = (rows[0] || []).map((_, i) => 'Coluna ' + (i + 1)); IMP.map = {}; }
+    if (h < 0) { h = -1; IMP.cab = (rows[0] || []).map((_, i) => 'Coluna ' + (i + 1)); IMP.map = adivinharColunas(rows); }
     else { IMP.cab = rows[h]; IMP.map = detectarColunas(rows[h]); }
     IMP.dados = rows.slice(h + 1);
     IMP.convManual = false; IMP.conv = null;
+    // fatura de cartão (ex.: Nubank "date,title,amount"): positivos são compras
+    const cabN = (IMP.cab || []).map(x => normTxt(x)).join(',');
+    IMP.ehFaturaCsv = /^date,title,amount/.test(cabN) || IMP.map.parcela != null || /final do cartao|nome no cartao|data de compra|cartao/.test(cabN);
   }
+  // destino pelo nome do arquivo / banco (ex.: Nubank_2027-01-13.csv → cartão ou conta Nubank)
+  const nomeArq = normTxt(file.name).replace(/\.[a-z0-9]+$/, ''), toks = new Set(nomeArq.split(/[^a-z0-9]+/).filter(Boolean)), junto = nomeArq.replace(/[^a-z0-9]/g, '');
+  for (const [ab, ext] of Object.entries(APELIDOS_BANCO)) if (toks.has(ab)) ext.split('|').forEach(e => toks.add(e));
+  const bate = x => { const b = normTxt(x.banco || ''), n = normTxt(x.nome || ''); const ch = [b, n, n.split(' ')[0]].filter(t => t && t.length >= 2);
+    return ch.some(t => { const tj = t.replace(/[^a-z0-9]/g, ''); return toks.has(t) || toks.has(tj) || (tj.length > 3 && junto.includes(tj)); }); };
+  if (IMP.tipo === 'csv' && !IMP.ehFaturaCsv && /fatura|cartao|card|credito/.test(nomeArq)) IMP.ehFaturaCsv = true;
+  const querCartao = IMP.tipo === 'ofx' ? IMP.ofxCartao : IMP.ehFaturaCsv;
+  const cAch = cartoes().find(bate), aAch = contas().find(a => a.tipo !== 'Benefício' && bate(a));
+  const novo = querCartao ? (cAch ? 'cartao:' + cAch.id : cartoes()[0] ? 'cartao:' + cartoes()[0].id : null) : (aAch ? 'conta:' + aAch.id : cAch && !contas().length ? 'cartao:' + cAch.id : IMP.dest.startsWith('cartao:') && contas().find(a => a.tipo !== 'Benefício') ? 'conta:' + contas().find(a => a.tipo !== 'Benefício').id : null);
+  if (novo && novo !== IMP.dest) { IMP.dest = novo; $('#impDest').value = novo; $('#impAuto').classList.remove('d-none'); }
   renderImp();
 }
+const APELIDOS_BANCO = { bb: 'banco do brasil|bancodobrasil', cef: 'caixa', caixatem: 'caixa', itau: 'itau', mp: 'mercado pago|mercadopago', mercadopago: 'mercado pago', nu: 'nubank', nubank: 'nubank', santander: 'santander', bradesco: 'bradesco', inter: 'inter|banco inter', c6: 'c6|c6 bank', picpay: 'picpay', pagbank: 'pagbank|pagseguro', pagseguro: 'pagbank|pagseguro', btg: 'btg|btg pactual', xp: 'xp' };
 function linhasBrutasImp() {
   if (IMP.tipo === 'ofx') return IMP.linhas;
   const m = IMP.map, g = (r, k) => m[k] != null ? r[m[k]] : '';
-  return (IMP.dados || []).map(r => ({ data: parseDataBR(g(r, 'data')), desc: g(r, 'desc'), valor: parseValorBR(g(r, 'valor')), parcelaTxt: g(r, 'parcela'), catArq: g(r, 'categoria'), id: g(r, 'id') }));
+  return (IMP.dados || []).map(r => {
+    let valor = parseValorBR(g(r, 'valor'));
+    if ((!isFinite(valor) || m.valor == null) && (m.credito != null || m.debito != null)) {   // crédito e débito em colunas separadas (Bradesco, BB, Santander…)
+      const c = Math.abs(parseValorBR(g(r, 'credito')) || 0), d = Math.abs(parseValorBR(g(r, 'debito')) || 0); valor = c - d || NaN;
+    }
+    const nat = normTxt(g(r, 'natureza'));                                                         // "D"/"C", "Débito"/"Crédito", "Saída"/"Entrada"
+    if (isFinite(valor) && nat) { if (/^(d|deb|debito|saida|s|-)\b/.test(nat) && valor > 0) valor = -valor; else if (/^(c|cred|credito|entrada|e|\+)\b/.test(nat) && valor < 0) valor = -valor; }
+    const desc = g(r, 'desc') || (m.desc == null ? r.filter((x, i) => i !== m.data && i !== m.valor && x && !/^[\d.,\-R$\s]+$/.test(x)).join(' ') : '');
+    let parcTxt = normTxt(g(r, 'parcela')) === 'unica' ? '' : g(r, 'parcela');
+    if (!parcTxt && m.parcela == null) { const x = r.find((v, i) => i !== m.desc && /^\s*parc(ela)?\.?\s*\d{1,2}\s*(\/|de)\s*\d{1,2}\s*$/i.test(v || '')); if (x) parcTxt = x.replace(/^\s*parc(ela)?\.?\s*/i, ''); }   // ex.: Inter "Tipo: Parcela 2/10"
+    return { data: parseDataBR(g(r, 'data'), IMP.anoRef), desc, valor, parcelaTxt: parcTxt, catArq: g(r, 'categoria'), id: g(r, 'id') };
+  });
 }
 function calcularImp() {
   const [tp, idS] = IMP.dest.split(':'), id = Number(idS), ehCartao = tp === 'cartao';
-  if (!IMP.conv) IMP.conv = ehCartao ? 'pos_despesa' : 'neg_despesa';
+  if (!IMP.conv) IMP.conv = ehCartao || IMP.ehFaturaCsv ? 'pos_despesa' : 'neg_despesa';
   const brutas = linhasBrutasImp();
   const c = ehCartao ? cartao(id) : null;
+  // nome do arquivo com a data de vencimento (ex.: Nubank_2027-01-13.csv) → fatura de jan/2027
+  const mArq = ehCartao && !IMP.fat && String(IMP.nome).match(/(20\d{2})-(\d{2})-\d{2}/);
+  if (mArq) IMP.fat = mArq[1] + '-' + mArq[2];
   if (ehCartao && !IMP.fat) {
     const datas = brutas.filter(b => b.data && !lerParcela(b.parcelaTxt, b.desc)).map(b => b.data).sort();
     const ref = datas.pop() || brutas.map(b => b.data).filter(Boolean).sort().pop() || HOJE;
     IMP.fat = faturaDaCompra(c, ref);
   }
-  const vistos = new Set();
+  const vistos = new Map(), usados = new Set(), usadosMao = new Set();
   IMP.linhasCalc = brutas.map(b => {
     const r = { ...b, valida: !!b.data && isFinite(b.valor) && b.valor !== 0 && !!String(b.desc).trim(), avisos: [] };
+    if (r.valida && RE_SALDO.test(normTxt(b.desc))) { r.valida = false; r.avisos.push('linha de saldo/total do extrato (não é lançamento)'); return r; }
     if (!r.valida) { r.avisos.push('linha ignorada (sem data, descrição ou valor)'); return r; }
     const despesa = IMP.conv === 'pos_despesa' ? b.valor > 0 : b.valor < 0;
     r.tipo = despesa ? 'D' : 'R'; r.abs = r2(Math.abs(b.valor));
     r.parc = ehCartao ? lerParcela(b.parcelaTxt, b.desc) : null;
     r.cat = adivinharCategoria(b.desc, b.catArq, r.tipo);
+    r.catAuto = r.cat;
     r.pagamento = RE_PAGAMENTO.test(normTxt(b.desc));
     if (r.pagamento) r.avisos.push(ehCartao ? 'pagamento de fatura anterior: registre em Cartões → Pagar' : 'parece pagamento de fatura de cartão');
     r.fatura = ehCartao ? IMP.fat : null;
     const bd = baseDesc(b.desc);
     r.chave = `${IMP.dest}|${b.id ? 'id:' + b.id : `${b.data}|${r.abs}|${bd}|${r.parc ? r.parc.x + '/' + r.parc.y : ''}|${r.fatura || ''}`}`;
-    let dup = !!DB.valor('SELECT COUNT(*) FROM lancamentos WHERE chave_importacao=?', [r.chave]);
-    if (!dup) {
-      const cand = ehCartao ? DB.todos('SELECT descricao FROM parcelas WHERE origem=\'cartao\' AND cartao_id=? AND fatura=? AND abs(valor-?)<0.005', [id, r.fatura, r.abs])
-        : DB.todos('SELECT descricao FROM parcelas WHERE origem=\'conta\' AND conta_id=? AND data=? AND abs(valor-?)<0.005', [id, b.data, r.abs]);
-      dup = cand.some(x => { const o = baseDesc(x.descricao); return o && bd && (o.startsWith(bd.slice(0, 8)) || bd.startsWith(o.slice(0, 8))); });
-    }
-    if (!dup && vistos.has(r.chave)) r.avisos.push('repetida no arquivo');
-    vistos.add(r.chave);
-    r.dup = dup; if (dup) r.avisos.push('já existe no app');
+    // n-ésima vez que a mesma compra aparece no arquivo (2 cafés iguais no mesmo dia = 2 lançamentos)
+    const occ = (vistos.get(r.chave) || 0) + 1; vistos.set(r.chave, occ);
+    let dup = Number(DB.valor('SELECT COUNT(*) FROM lancamentos WHERE chave_importacao=?', [r.chave])) >= occ;
+    // mesma data/fatura, mesmo valor e descrição parecida (ex.: veio antes por outro arquivo ou formato)
+    const cand = ehCartao ? DB.todos('SELECT p.id, p.descricao, p.data, l.importacao_id imp, l.chave_importacao chave FROM parcelas p LEFT JOIN lancamentos l ON l.id=p.lancamento_id WHERE p.origem=\'cartao\' AND p.cartao_id=? AND p.fatura=? AND p.tipo=? AND abs(p.valor-?)<0.005', [id, r.fatura, r.tipo, r.abs])
+      : DB.todos('SELECT p.id, p.descricao, p.data, l.importacao_id imp, l.chave_importacao chave FROM parcelas p LEFT JOIN lancamentos l ON l.id=p.lancamento_id WHERE p.origem=\'conta\' AND p.conta_id=? AND p.tipo=? AND abs(p.valor-?)<0.005 AND p.data BETWEEN ? AND ?', [id, r.tipo, r.abs, addDias(b.data, -3), addDias(b.data, 3)]);
+    const bc = descCheia(b.desc), parecida = x => { const o = baseDesc(x.descricao), oc = descCheia(x.descricao); if (!o || !bd) return false; const [cur, lon] = oc.length < bc.length ? [oc, bc] : [bc, oc]; return o.startsWith(bd.slice(0, 8)) || bd.startsWith(o.slice(0, 8)) || (cur.length >= 5 && lon.includes(cur)); };
+    if (dup) { const x = cand.find(x => !usados.has(x.id) && x.chave === r.chave); if (x) usados.add(x.id); }   // a cópia já importada não conta de novo
+    if (!dup) { const x = cand.find(x => !usados.has(x.id) && x.imp != null && (ehCartao || x.data === b.data) && parecida(x)); if (x) { dup = true; usados.add(x.id); } }   // só bloqueia o que veio de importação
+    r.dup = dup; if (dup) r.avisos.push('já existe no aplicativo');
+    // lançado à mão com outro nome: não bloqueia, mas fica desmarcado para você conferir
+    if (!dup) { const x = cand.find(x => !usados.has(x.id) && !usadosMao.has(x.id) && x.imp == null); if (x) { r.parecido = `${x.descricao} · ${rotData(x.data).slice(0, 5)}`; usadosMao.add(x.id); r.avisos.push('parecido com um lançamento já feito'); } }
+    if (!dup && occ > 1) r.avisos.push('repetida no arquivo');
     return r;
   });
-  if (!IMP.marc) IMP.marc = IMP.linhasCalc.map(r => r.valida && !r.dup && !r.pagamento);
+  if (!IMP.marc) IMP.marc = IMP.linhasCalc.map(r => r.valida && !r.dup && !r.pagamento && !r.parecido);
+  IMP.catMan = IMP.catMan || {}; IMP.linhasCalc.forEach((r, i) => { if (IMP.catMan[i]) r.cat = IMP.catMan[i]; });
   return { ehCartao, id, c };
 }
 function renderImp() {
   if (!IMP.tipo) return;
   const { ehCartao, c } = calcularImp();
-  const opcCol = k => `<select class="form-select form-select-sm" data-map="${k}"><option value="">—</option>${IMP.cab.map((h, i) => `<option value="${i}" ${IMP.map[k] === i ? 'selected' : ''}>${esc(h || 'Coluna ' + (i + 1))}</option>`).join('')}</select>`;
+  const opcCol = k => `<select class="form-select form-select-sm" data-map="${k}"><option value="">—</option>${IMP.cab.map((h, i) => `<option value="${i}" ${IMP.map[k] === i ? 'selected' : ''}>${esc(nomeColuna(h, i))}</option>`).join('')}</select>`;
   const fats = ehCartao ? Array.from({ length: 10 }, (_, i) => addM(IMP.fat, i - 6)) : [];
+  const colOk = IMP.tipo === 'ofx' || (IMP.map.data != null && (IMP.map.valor != null || IMP.map.credito != null || IMP.map.debito != null) && IMP.map.desc != null);
   $('#impConf').innerHTML = `
-  <div class="painel">
-    <div class="mini mb-2"><b>${esc(IMP.nome)}</b> · ${IMP.tipo.toUpperCase()}${IMP.tipo === 'ofx' && IMP.ofxCartao ? ' de cartão de crédito' : ''} · ${IMP.linhasCalc.length} linha(s)</div>
-    ${IMP.tipo === 'csv' ? `<div class="row g-2 mb-2">
+  <div class="imp-conf">
+    <div class="imp-arq-info"><i class="bi ${IMP.tipo === 'ofx' ? 'bi-filetype-xml' : 'bi-filetype-csv'}"></i><div><b>${IMP.tipo === 'ofx' ? 'Arquivo OFX' : 'Arquivo CSV'}</b><small>${IMP.tipo.toUpperCase()}${IMP.tipo === 'ofx' && IMP.ofxCartao ? ' de cartão de crédito' : IMP.ehFaturaCsv ? ' · fatura de cartão' : ''} · ${IMP.linhasCalc.length} linha(s)</small></div>
+      <span class="status ${colOk ? 'st-paga' : 'st-vencida'} ms-auto"><i class="bi ${colOk ? 'bi-check-circle' : 'bi-exclamation-circle'}"></i> ${colOk ? 'colunas reconhecidas' : 'confira as colunas'}</span></div>
+    ${IMP.tipo === 'csv' ? `<details class="imp-cols" ${colOk ? '' : 'open'}><summary><i class="bi bi-layout-three-columns"></i> Colunas do arquivo <small>${colOk ? 'detectadas automaticamente · ajustar' : 'escolha quais colunas usar'}</small><i class="bi bi-chevron-down seta"></i></summary>
+    <div class="row g-2 pt-2">
       <div class="col-6 col-md-2"><label class="form-label small mb-1">Data</label>${opcCol('data')}</div>
       <div class="col-6 col-md-3"><label class="form-label small mb-1">Descrição</label>${opcCol('desc')}</div>
       <div class="col-6 col-md-2"><label class="form-label small mb-1">Valor</label>${opcCol('valor')}</div>
       <div class="col-6 col-md-2"><label class="form-label small mb-1">Parcela</label>${opcCol('parcela')}</div>
       <div class="col-6 col-md-3"><label class="form-label small mb-1">Categoria do banco</label>${opcCol('categoria')}</div>
-    </div>` : ''}
+      <div class="col-6 col-md-3"><label class="form-label small mb-1">Crédito (se separado)</label>${opcCol('credito')}</div>
+      <div class="col-6 col-md-3"><label class="form-label small mb-1">Débito (se separado)</label>${opcCol('debito')}</div>
+      <div class="col-6 col-md-3"><label class="form-label small mb-1">Tipo D/C</label>${opcCol('natureza')}</div>
+    </div></details>` : ''}
     <div class="row g-2">
       <div class="col-md-6"><label class="form-label small mb-1">Valores positivos no arquivo são</label><select class="form-select form-select-sm" id="impConv">
-        <option value="pos_despesa" ${IMP.conv === 'pos_despesa' ? 'selected' : ''}>Despesas (comum em fatura de cartão)</option>
-        <option value="neg_despesa" ${IMP.conv === 'neg_despesa' ? 'selected' : ''}>Receitas; negativos são despesas (comum em extrato)</option></select></div>
+        <option value="pos_despesa" ${IMP.conv === 'pos_despesa' ? 'selected' : ''}>Gastos (fatura de cartão)</option>
+        <option value="neg_despesa" ${IMP.conv === 'neg_despesa' ? 'selected' : ''}>Entradas; negativos são gastos (extrato)</option></select></div>
       ${ehCartao ? `<div class="col-md-6"><label class="form-label small mb-1">Lançar na fatura de</label><select class="form-select form-select-sm" id="impFat">${fats.map(k => `<option value="${k}" ${k === IMP.fat ? 'selected' : ''}>${rotMes(k)} — vence ${rotData(vencimento(c, k))}</option>`).join('')}</select></div>
       <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" id="impFut" ${IMP.futuras ? 'checked' : ''}><label class="form-check-label small" for="impFut">Criar as parcelas futuras das compras parceladas (ex.: “Parcela 2/10” gera as parcelas 3 a 10 nas próximas faturas). Ao importar as próximas faturas, essas parcelas são reconhecidas como já existentes.</label></div></div>` : ''}
     </div>
   </div>`;
   renderImpPrevia();
 }
+
+/* ---------- seletor de categoria (lista bonita com ícones, busca e cores) ---------- */
+function seletorCategoria(ancora, lista, atual, aoEscolher) {
+  document.querySelector('.catpop')?.remove();
+  const grupo = { D: 'Despesas', R: 'Receitas', A: 'Despesas e receitas' };
+  const pop = document.createElement('div'); pop.className = 'catpop'; pop.setAttribute('role', 'dialog');
+  const itens = q => { const n = normTxt(q || ''); const L = lista.filter(c => !n || normTxt(c.nome).includes(n)); const tipos = [...new Set(L.map(c => c.tipo))];
+    return L.length ? tipos.map(tp => `${tipos.length > 1 ? `<div class="catpop-grupo">${grupo[tp] || ''}</div>` : ''}${L.filter(c => c.tipo === tp).map(c => `<button type="button" class="catpop-item ${c.id === atual ? 'sel' : ''}" data-cid="${c.id}" style="--cc:${corCategoria(c.nome)}"><span class="catpop-ic"><i class="bi ${iconeCategoria(c.nome)}"></i></span><span class="catpop-nome">${esc(c.nome)}</span>${c.id === atual ? '<i class="bi bi-check-lg catpop-ok"></i>' : ''}</button>`).join('')}`).join('')
+      : '<div class="catpop-vazio"><i class="bi bi-search"></i> Nenhuma categoria com esse nome</div>'; };
+  pop.innerHTML = `<div class="catpop-topo"><b><i class="bi bi-tags"></i> Categoria</b><button type="button" class="btn-close" aria-label="Fechar"></button></div>
+    <div class="catpop-busca"><i class="bi bi-search"></i><input type="search" placeholder="Buscar categoria" autocomplete="off"></div><div class="catpop-lista">${itens('')}</div>`;
+  (ancora.closest('.modal-content') || document.body).appendChild(pop);
+  const celular = window.innerWidth < 576;
+  const posicionar = () => { if (celular) { pop.classList.add('folha'); return; } const r = ancora.getBoundingClientRect(), h = Math.min(420, window.innerHeight - 24), w = 290;
+    let top = r.bottom + 6; if (top + h > window.innerHeight - 12) top = Math.max(12, r.top - h - 6);
+    Object.assign(pop.style, { top: top + 'px', left: Math.max(12, Math.min(r.left, window.innerWidth - w - 12)) + 'px', width: w + 'px', maxHeight: h + 'px' }); };
+  posicionar();
+  let fundo = null; if (celular) { fundo = document.createElement('div'); fundo.className = 'catpop-fundo'; pop.before(fundo); fundo.onclick = () => fechar(); }
+  const busca = pop.querySelector('input'), lst = pop.querySelector('.catpop-lista');
+  const fechar = () => { pop.remove(); fundo?.remove(); document.removeEventListener('pointerdown', fora, true); window.removeEventListener('resize', fechar); ancora.focus?.(); };
+  const fora = e => { if (!pop.contains(e.target) && !ancora.contains(e.target) && e.target !== fundo) fechar(); };
+  setTimeout(() => document.addEventListener('pointerdown', fora, true), 0); window.addEventListener('resize', fechar);
+  pop.querySelector('.btn-close').onclick = fechar;
+  busca.oninput = () => { lst.innerHTML = itens(busca.value); };
+  pop.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); fechar(); }
+    if (e.key === 'Enter') { e.preventDefault(); const b = lst.querySelector('.catpop-item'); if (b) b.click(); } }, true);
+  lst.addEventListener('click', e => { const b = e.target.closest('[data-cid]'); if (!b) return; fechar(); aoEscolher(Number(b.dataset.cid)); });
+  if (!celular) setTimeout(() => busca.focus(), 30);
+  lst.querySelector('.sel')?.scrollIntoView({ block: 'center' });
+}
+// os campos "Categoria" dos formulários (select comum) ganham o mesmo seletor
+function enfeitarSelectsCategoria(raiz) {
+  raiz.querySelectorAll('select[name="categoria_id"]:not(.d-none):not([data-enfeitado])').forEach(sel => {
+    sel.dataset.enfeitado = '1'; sel.classList.add('cat-sel-oculto');
+    const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'cat-sel-bt';
+    const pintar = () => { const o = sel.options[sel.selectedIndex], nome = o ? o.textContent.trim() : 'Escolher'; bt.style.setProperty('--cc', o ? corCategoria(nome) : '#868e96'); bt.innerHTML = `<span class="catpop-ic"><i class="bi ${o ? iconeCategoria(nome) : 'bi-tag'}"></i></span><span class="flex-grow-1 text-start text-truncate">${esc(nome)}</span><i class="bi bi-chevron-down opacity-50"></i>`; };
+    pintar(); sel.after(bt); sel.addEventListener('change', pintar);
+    new MutationObserver(pintar).observe(sel, { childList: true });
+    bt.onclick = () => { const ids = [...sel.options].map(o => Number(o.value)).filter(Boolean), todas = todasCategorias();
+      seletorCategoria(bt, ids.map(id => todas.find(c => c.id === id)).filter(Boolean), Number(sel.value), id => { sel.value = String(id); sel.dispatchEvent(new Event('change', { bubbles: true })); pintar(); }); };
+  });
+}
+document.addEventListener('shown.bs.modal', e => enfeitarSelectsCategoria(e.target));
+document.addEventListener('click', e => { const bt = e.target.closest('[data-catpick]'); if (!bt || !IMP || !IMP.linhasCalc) return; const i = Number(bt.dataset.catpick), r = IMP.linhasCalc[i];
+  seletorCategoria(bt, todasCategorias().filter(c => (c.ativo !== 0 && (c.tipo === r.tipo || c.tipo === 'A')) || c.id === r.cat), r.cat, id => { IMP.catMan = IMP.catMan || {}; IMP.catMan[i] = id; r.cat = id; renderImpPrevia(); }); });
+document.addEventListener('hide.bs.modal', () => document.querySelector('.catpop')?.remove());
 function renderImpPrevia() {
   const L = IMP.linhasCalc, cats = todasCategorias(), nomeCat = id => cats.find(c => c.id === id)?.nome || '';
   const validas = L.filter(r => r.valida);
+  const sel = L.filter((r, i) => IMP.marc[i]), sai = r2(sel.filter(r => r.tipo === 'D').reduce((a, r) => a + r.abs, 0)), ent = r2(sel.filter(r => r.tipo === 'R').reduce((a, r) => a + r.abs, 0));
+  const nDup = L.filter(r => r.dup).length, nIgn = L.filter(r => !r.valida).length;
   $('#impPrev').innerHTML = !L.length ? '<p class="mini vazio-p">Nenhuma linha encontrada no arquivo.</p>' : `
-  <div class="table-responsive" style="max-height:46vh"><table class="table table-sm align-middle mb-0">
-    <thead class="sticky-top"><tr><th><input class="form-check-input" type="checkbox" id="impTodos" ${validas.length && validas.every((r) => IMP.marc[L.indexOf(r)]) ? 'checked' : ''} aria-label="Marcar todas"></th><th>Data</th><th>Descrição</th><th>Categoria</th><th class="text-end">Valor</th></tr></thead>
-    <tbody>${L.map((r, i) => `<tr class="${r.valida ? '' : 'text-body-tertiary'}">
-      <td><input class="form-check-input" type="checkbox" data-lin="${i}" ${IMP.marc[i] ? 'checked' : ''} ${r.valida ? '' : 'disabled'}></td>
-      <td class="text-nowrap">${r.data ? rotData(r.data) : '—'}</td>
-      <td>${esc(r.desc)}${r.parc ? ` <span class="badge text-bg-secondary">${r.parc.x}/${r.parc.y}</span>` : ''}${r.avisos.length ? `<div class="mini ${r.dup || r.pagamento ? 'text-warning-emphasis' : ''}">${esc(r.avisos.join(' · '))}</div>` : ''}</td>
-      <td class="mini">${r.valida ? esc(nomeCat(r.cat)) : ''}</td>
-      <td class="valor ${r.tipo === 'R' ? 'pos' : ''}">${r.valida ? (r.tipo === 'R' ? '+ ' : '') + dinheiro(r.abs) : esc(String(r.valor))}</td></tr>`).join('')}</tbody></table></div>
-  <p class="mini mt-2 mb-0">A categoria é sugerida pela descrição; depois dá para mudar em cada lançamento. Linhas de IOF entram em “Taxas e IOF”.</p>`;
+  <div class="imp-resumo" id="impResumo">
+    <div><small>Selecionados</small><b>${sel.length} <span>de ${validas.length}</span></b></div>
+    <div class="neg-c"><small>Gastos</small><b>${dinheiro(sai)}</b></div>
+    <div class="pos-c"><small>Entradas</small><b>${dinheiro(ent)}</b></div>
+    ${nDup || nIgn || L.some(r => r.parecido) ? `<div class="av-c"><small>Fora</small><b>${nDup ? nDup + ' já no aplicativo' : ''}${L.some(r => r.parecido) ? (nDup ? ' · ' : '') + L.filter(r => r.parecido).length + ' para conferir' : ''}${nDup && nIgn ? ' · ' : ''}${nIgn ? nIgn + ' inválida(s)' : ''}</b></div>` : ''}
+  </div>
+  <div class="imp-tudo-ja d-none" id="impTudoJa"><i class="bi bi-check2-circle"></i><div><b>Tudo deste arquivo já está no app.</b><div class="mini">Todos os lançamentos deste arquivo já foram importados antes. Nada será duplicado.</div></div></div>
+  <div class="imp-tabela"><table class="table align-middle mb-0">
+    <thead><tr><th style="width:36px"><input class="form-check-input" type="checkbox" id="impTodos" ${validas.some(r => !r.dup) && validas.filter(r => !r.dup).every((r) => IMP.marc[L.indexOf(r)]) ? 'checked' : ''} aria-label="Marcar todas"></th><th>Data</th><th>Descrição</th><th>Categoria</th><th class="text-end">Valor</th></tr></thead>
+    <tbody>${L.map((r, i) => { const cn = r.valida ? nomeCat(r.cat) : ''; return `<tr class="${r.valida ? '' : 'imp-inval'} ${r.dup ? 'imp-dup' : ''} ${r.parecido ? 'imp-parecido' : ''}">
+      <td>${r.dup ? '<i class="bi bi-lock-fill imp-cadeado" title="Já está no aplicativo: não será importado de novo"></i>' : `<input class="form-check-input" type="checkbox" data-lin="${i}" ${IMP.marc[i] ? 'checked' : ''} ${r.valida ? '' : 'disabled'}>`}</td>
+      <td class="text-nowrap imp-data">${r.data ? rotData(r.data).slice(0, 5) + '<small>/' + r.data.slice(2, 4) + '</small>' : '—'}</td>
+      <td class="imp-desc"><span>${esc(r.desc)}</span>${r.parc ? ` <span class="imp-parc">${r.parc.x}/${r.parc.y}</span>` : ''}${r.dup ? ' <span class="imp-tag imp-tag-dup"><i class="bi bi-check2-all"></i> já importado</span>' : r.parecido ? ` <span class="imp-tag imp-tag-par" title="Confira: marque só se for outro gasto"><i class="bi bi-exclamation-triangle"></i> parecido com: ${esc(r.parecido)}</span>` : r.avisos.includes('repetida no arquivo') ? ' <span class="imp-tag imp-tag-rep"><i class="bi bi-files"></i> repete no arquivo</span>' : ''}<div class="imp-cat-m">${cn ? `<button type="button" class="imp-cat" style="--cc:${corCategoria(cn)}" data-catpick="${i}" title="Trocar categoria"><i class="bi ${iconeCategoria(cn)}"></i><span>${esc(cn)}</span><i class="bi bi-chevron-down imp-cat-seta"></i></button>` : ''}</div>${r.avisos.length ? `<div class="imp-aviso"><i class="bi ${r.dup ? 'bi-files' : r.pagamento ? 'bi-credit-card' : 'bi-exclamation-triangle'}"></i> ${esc(r.avisos.join(' · '))}</div>` : ''}</td>
+      <td class="imp-col-cat">${cn ? `<button type="button" class="imp-cat" style="--cc:${corCategoria(cn)}" data-catpick="${i}" title="Trocar categoria"><i class="bi ${iconeCategoria(cn)}"></i><span>${esc(cn)}</span><i class="bi bi-chevron-down imp-cat-seta"></i></button>` : ''}</td>
+      <td class="valor text-end ${r.tipo === 'R' ? 'pos' : ''}">${r.valida ? (r.tipo === 'R' ? '+ ' : '− ') + dinheiro(r.abs) : esc(String(r.valor))}</td></tr>`; }).join('')}</tbody></table></div>
+  <p class="mini mt-2 mb-0"><i class="bi bi-lightbulb me-1"></i>A categoria é sugerida pela descrição: toque nela para trocar antes de importar. O que já está no aplicativo fica <b>bloqueado</b> <i class="bi bi-lock-fill"></i> e não entra de novo; o que for parecido com algo lançado à mão fica desmarcado para você conferir.</p>`;
   atualizarBotaoImp();
 }
 function atualizarBotaoImp() {
   const sel = IMP.linhasCalc.filter((r, i) => IMP.marc[i]);
   const sai = r2(sel.filter(r => r.tipo === 'D').reduce((a, r) => a + r.abs, 0)), ent = r2(sel.filter(r => r.tipo === 'R').reduce((a, r) => a + r.abs, 0));
   const b = $('#impBtn'); if (!b) return;
+  const tudoJa = !sel.length && IMP.linhasCalc.length && IMP.linhasCalc.filter(r => r.valida).every(r => r.dup);
+  const ja = $('#impTudoJa'); if (ja) ja.classList.toggle('d-none', !tudoJa);
   b.disabled = !sel.length;
-  b.textContent = sel.length ? `Importar ${sel.length} lançamento(s)` + (sai ? ` · saídas ${dinheiro(sai)}` : '') + (ent ? ` · entradas ${dinheiro(ent)}` : '') : 'Importar';
+  b.innerHTML = sel.length ? `<i class="bi bi-download me-1"></i>Importar ${sel.length}<span class="d-none d-sm-inline"> lançamento${sel.length > 1 ? 's' : ''}</span>` : 'Importar';
+  const rs = $('#impResumo'); if (rs) { const t = rs.querySelectorAll('b'); t[0].innerHTML = `${sel.length} <span>de ${IMP.linhasCalc.filter(r => r.valida).length}</span>`; t[1].textContent = dinheiro(sai); t[2].textContent = dinheiro(ent); }
 }
 async function salvarImportacao() {
   if (!IMP || !IMP.linhasCalc) { $('#erro').textContent = 'Escolha o arquivo.'; return false; }
@@ -4144,7 +4329,7 @@ function telaAjustes() {
     </section></div>
     <div class="col-lg-6"><section class="painel h-100"><h2><i class="bi bi-eye-slash me-1"></i>Privacidade</h2>
       <div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="chkPrivado" ${PRIVADO ? 'checked' : ''}><label class="form-check-label" for="chkPrivado">Esconder os valores (R$ •••••)</label></div>
-      <p class="mini mt-2 mb-0">Útil para usar o app em público ou mostrar a tela para alguém. Fica ligado até você desligar, inclusive ao abrir o app de novo. Atalho: o botão de olho <i class="bi bi-eye"></i> no topo. Os campos dos formulários continuam mostrando o que você digita.</p>
+      <p class="mini mt-2 mb-0">Útil para usar o aplicativo em público ou mostrar a tela para alguém. Fica ligado até você desligar, inclusive ao abrir o aplicativo de novo. Atalho: o botão de olho <i class="bi bi-eye"></i> no topo. Os campos dos formulários continuam mostrando o que você digita.</p>
     </section></div>
     <div class="col-lg-6"><section class="painel h-100"><h2><i class="bi bi-bell me-1"></i>Notificações</h2>
       <div class="row g-2 mb-2">
@@ -4155,21 +4340,21 @@ function telaAjustes() {
       ${'Notification' in window ? (Notification.permission === 'granted'
         ? `<div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="chkNotSis" data-cfg="notif_sistema" ${cfg('notif_sistema', '1') === '1' ? 'checked' : ''}><label class="form-check-label" for="chkNotSis">Mostrar também como notificação do celular/computador</label></div>`
         : `<button class="btn btn-sm btn-outline-dark" data-acao="pedirNotifSistema"><i class="bi bi-bell me-1"></i>Permitir notificações do celular/computador</button>`) : ''}
-      <p class="mini mt-2 mb-0">Os avisos ficam no sino <i class="bi bi-bell"></i> do topo e no Painel. Eles são verificados quando o app está aberto: abra o app todo dia para não perder nada.${location.protocol === 'file:' ? ' Abrindo pelo arquivo, alguns navegadores não permitem as notificações do sistema; nesse caso, use o sino.' : ''}</p>
+      <p class="mini mt-2 mb-0">Os avisos ficam no sino <i class="bi bi-bell"></i> do topo e no Painel. Eles são verificados quando o aplicativo está aberto: abra o aplicativo todo dia para não perder nada.${location.protocol === 'file:' ? ' Abrindo pelo arquivo, alguns navegadores não permitem as notificações do sistema; nesse caso, use o sino.' : ''}</p>
     </section></div>
     <div class="col-lg-6">${blocoLogos()}</div>
-    <div class="col-lg-6"><section class="painel h-100"><div class="d-flex align-items-center mb-2"><h2 class="mb-0"><i class="bi bi-clock-history me-1"></i>Últimos backups</h2>
+    <div class="col-lg-6"><section class="painel h-100"><div class="d-flex align-items-center mb-2"><h2 class="mb-0"><i class="bi bi-clock-history me-1"></i>Últimas cópias de segurança</h2>
       <button class="btn btn-sm btn-success ms-auto" data-acao="backupAgora"><i class="bi bi-shield-check"></i>Fazer agora</button></div>
       <div id="listaBackups"><p class="mini mb-0">Carregando…</p></div>
-      <p class="mini mt-2 mb-0">O app guarda sozinho uma cópia por dia e antes de restaurar ou apagar (ficam os 10 últimos, neste aparelho).</p></section></div>
+      <p class="mini mt-2 mb-0">O aplicativo guarda sozinho uma cópia por dia e antes de restaurar ou apagar (ficam os 10 últimos, neste aparelho).</p></section></div>
     <div class="col-lg-6"><section class="painel h-100"><h2><i class="bi bi-database me-1"></i>Banco de dados SQLite</h2>
       <p class="mini">Neste aparelho: ${n.a} conta(s), ${n.c} cartão(ões), ${n.l} lançamento(s), ${n.p} parcela(s). Os dados ficam só aqui — cada aparelho tem o seu banco.</p>
       <div class="d-flex flex-wrap gap-2">
-        <button class="btn btn-dark" data-acao="exportarBanco"><i class="bi bi-download me-1"></i>Baixar backup (.sqlite)</button>
-        <label class="btn btn-outline-dark mb-0"><i class="bi bi-upload me-1"></i>Restaurar backup<input type="file" id="arquivoBanco" accept=".sqlite,.db,.sqlite3,application/octet-stream" hidden></label>
+        <button class="btn btn-dark" data-acao="exportarBanco"><i class="bi bi-download me-1"></i>Baixar cópia (.sqlite)</button>
+        <label class="btn btn-outline-dark mb-0"><i class="bi bi-upload me-1"></i>Restaurar cópia<input type="file" id="arquivoBanco" accept=".sqlite,.db,.sqlite3,application/octet-stream" hidden></label>
         <button class="btn btn-outline-secondary" data-acao="exportarCsv"><i class="bi bi-filetype-csv me-1"></i>Exportar CSV</button>
       </div>
-      <p class="mini mt-2 mb-0">Último backup: <b>${cfg('ultimo_backup', null) ? rotData(cfg('ultimo_backup', null)) : 'nenhum'}</b>. Para passar os dados do celular para o PC (ou o contrário): baixe o backup em um aparelho e use “Restaurar backup” no outro. O arquivo .sqlite também abre no DB Browser for SQLite.</p>
+      <p class="mini mt-2 mb-0">Última cópia: <b>${cfg('ultimo_backup', null) ? rotData(cfg('ultimo_backup', null)) : 'nenhum'}</b>. Para passar os dados do celular para o PC (ou o contrário): baixe a cópia em um aparelho e use “Restaurar cópia” no outro. O arquivo .sqlite também abre no DB Browser for SQLite.</p>
     </section></div>
     <div class="col-lg-6"><section class="painel h-100"><h2><i class="bi bi-tags me-1"></i>Categorias</h2>
       <div class="cat-resumo mb-3">${[['D', 'Despesas', 'bi-arrow-up-circle'], ['R', 'Receitas', 'bi-arrow-down-circle'], ['A', 'Ambos', 'bi-arrow-left-right']].filter(([t]) => cats.some(c => c.tipo === t)).map(([t, r, ic]) => `<div><i class="bi ${ic}"></i><b>${cats.filter(c => c.tipo === t).length}</b><span>${r}</span></div>`).join('')}</div>
@@ -4191,7 +4376,7 @@ function telaAjustes() {
         <button class="btn btn-outline-secondary" data-acao="exemplo">Carregar dados de exemplo</button>
         <button class="btn btn-outline-danger" data-acao="zerar">Apagar todos os dados</button>
       </div>
-      <p class="mini mt-2 mb-0">Os dados de exemplo são somados aos que já existem. Antes de apagar tudo, baixe um backup.</p>
+      <p class="mini mt-2 mb-0">Os dados de exemplo são somados aos que já existem. Antes de apagar tudo, baixe uma cópia de segurança.</p>
       <p class="mini mt-3 mb-0">Versão do aplicativo: <b>${APP_VERSAO}</b></p>
     </section></div>
   </div>`;
@@ -4254,6 +4439,7 @@ async function carregarExemplo() {
       ['Salário (exemplo)', 'Empresa Exemplo Ltda', 5200, 6500, JSON.stringify([{ t: 'D', nome: 'INSS', valor: 720 }, { t: 'D', nome: 'IRRF', valor: 455 }, { t: 'D', nome: 'Plano de saúde', valor: 125 }]), 'transferencia', a1, 5, 1, catId('Salário'), m]);
     DB.exec("INSERT INTO assinaturas(tipo,descricao,fonte,valor,forma,conta_id,dia,dia_util,categoria_id,inicio,empresa_id) VALUES ('R',?,?,?,?,?,?,?,?,?,?)", ['Vale-refeição', 'Empresa Exemplo Ltda', 600, 'beneficio', vr, 1, 1, catId('Benefícios (VR/VA)'), m, emp]);
     DB.exec("INSERT INTO assinaturas(tipo,descricao,fonte,valor,forma,conta_id,dia,dia_util,categoria_id,inicio,empresa_id) VALUES ('R',?,?,?,?,?,?,?,?,?,?)", ['Vale-alimentação', 'Empresa Exemplo Ltda', 450, 'beneficio', va, 1, 1, catId('Benefícios (VR/VA)'), m, emp]);
+    DB.exec("UPDATE contas SET benef_pagador='empresa', benef_empresa_id=? WHERE id IN (?,?)", [emp, vr, va]);
     gerarAssinaturas();
   });
   aviso('Dados de exemplo carregados.'); render();
@@ -4267,7 +4453,7 @@ const aoMudar = fn => { aoMudarAtual = fn; };
 const botoesPadrao = t => `<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button><button type="submit" class="btn btn-warning fw-semibold">${t}</button>`;
 // ícone do cabeçalho de cada janela, pelo assunto do título
 // ícone e cor do cabeçalho de cada janela, pelo assunto do título
-const ICONES_JANELA = [[/apagar todos/i, 'bi-exclamation-octagon', '#e03131'], [/código de recupera|senha|acesso e seg|biometria/i, 'bi-shield-lock', '#f08c00'], [/foto de perfil|seu nome|^conta/i, 'bi-person-circle', '#2366c4'], [/google drive|frase do backup/i, 'bi-google', '#1a73e8'], [/recebimento/i, 'bi-cash-stack', '#2f9e44'], [/ipva|licenciamento/i, 'bi-receipt', '#e8590c'], [/lançamento|gasto|abastec/i, 'bi-receipt-cutoff', '#4c8bf5'], [/fatura|pagamento|pagar/i, 'bi-check2-circle', '#2f9e44'], [/renegoc|rotativo/i, 'bi-arrow-repeat', '#e03131'],
+const ICONES_JANELA = [[/^importar/i, 'bi-file-earmark-arrow-up', '#1098ad'], [/apagar todos/i, 'bi-exclamation-octagon', '#e03131'], [/código de recupera|senha|acesso e seg|biometria/i, 'bi-shield-lock', '#f08c00'], [/foto de perfil|seu nome|^conta/i, 'bi-person-circle', '#2366c4'], [/aparelhos/i, 'bi-arrow-repeat', '#1a73e8'], [/google drive|frase do backup/i, 'bi-google', '#1a73e8'], [/recebimento/i, 'bi-cash-stack', '#2f9e44'], [/ipva|licenciamento/i, 'bi-receipt', '#e8590c'], [/lançamento|gasto|abastec/i, 'bi-receipt-cutoff', '#4c8bf5'], [/fatura|pagamento|pagar/i, 'bi-check2-circle', '#2f9e44'], [/renegoc|rotativo/i, 'bi-arrow-repeat', '#e03131'],
   [/cartão|bandeira/i, 'bi-credit-card-2-front', '#7048e8'], [/conta|banco/i, 'bi-bank', '#1c7ed6'], [/empresa/i, 'bi-buildings', '#2f9e44'], [/plano|atendimento|saúde/i, 'bi-heart-pulse', '#e64980'], [/salário|renda|recebimento|vale/i, 'bi-cash-stack', '#2f9e44'], [/fixo|assinatura/i, 'bi-calendar2-check', '#0ca678'],
   [/veículo|moto|carro/i, 'bi-car-front', '#f08c00'], [/imóvel|bem/i, 'bi-house-door', '#a5682a'], [/lembrete|manuten/i, 'bi-tools', '#495057'], [/km/i, 'bi-speedometer2', '#f08c00'], [/reembolso|receber/i, 'bi-arrow-return-left', '#0c8599'],
   [/pessoa|titular/i, 'bi-person', '#d6336c'], [/categoria/i, 'bi-tags', '#ae3ec9'], [/notifica|aviso/i, 'bi-bell', '#f59f00'], [/importa/i, 'bi-file-earmark-arrow-up', '#1098ad'], [/mais opções/i, 'bi-grid-3x3-gap', '#4c8bf5'], [/calendário/i, 'bi-calendar3', '#e8590c']];
@@ -4278,7 +4464,7 @@ function abrirJanela(titulo, corpo, rodape, aoMontar, aoSalvar, grande) {
   $('#janelaSub').textContent = sub.join(' – ');
   const [, ic, cor] = ICONES_JANELA.find(([re]) => re.test(titulo)) || [0, 'bi-pencil-square', '#4c8bf5'];
   $('#janelaIc').innerHTML = `<i class="bi ${ic}"></i>`;
-  const modo = /código de recupera/i.test(tit) ? '' : /^(nov[oa]|cadastr|adicionar|importar)/i.test(tit) ? 'novo' : /^editar/i.test(tit) ? 'editar' : '';
+  const modo = /código de recupera|^importar/i.test(tit) ? '' : /^(nov[oa]|cadastr|adicionar|importar)/i.test(tit) ? 'novo' : /^editar/i.test(tit) ? 'editar' : '';
   const ct = $('#janelaForm'); ct.style.setProperty('--jc', cor); ct.dataset.modo = modo;
   $('#janelaModo').textContent = modo === 'novo' ? 'Novo cadastro' : modo === 'editar' ? 'Editando' : '';
   $('#janelaModo').className = 'janela-modo ' + modo;
@@ -4305,7 +4491,20 @@ $('#janelaForm').addEventListener('submit', async e => {
 $('#janela').addEventListener('hidden.bs.modal', () => { aoMudarAtual = null; });
 $('#janela').addEventListener('shown.bs.modal', () => { if (matchMedia('(pointer:fine)').matches) $('#janelaCorpo input:not([type=radio]),#janelaCorpo select')?.focus(); });
 
+// mensagens de erro do navegador/banco em inglês viram português
+const TRAD_ERROS = [[/failed to fetch|networkerror|network request failed|load failed/i, 'sem conexão com a internet'], [/foreign key constraint failed/i, 'este item está sendo usado por outros registros'],
+  [/unique constraint failed/i, 'já existe um registro igual'], [/file is not a database|database disk image is malformed|not a database/i, 'o arquivo não é um banco de dados válido'],
+  [/quotaexceeded|quota exceeded|storage.*full/i, 'sem espaço no aparelho'], [/notallowederror|not allowed|permission denied/i, 'operação cancelada ou não permitida pelo aparelho'],
+  [/aborterror|the operation was aborted|aborted/i, 'operação cancelada'], [/timeout|timed out/i, 'demorou demais para responder'], [/popup.*(closed|blocked)/i, 'a janela do Google foi fechada ou bloqueada'],
+  [/invalid_client|unauthorized_client|origin_mismatch/i, 'ID do cliente do Google inválido ou endereço não autorizado'], [/access_denied/i, 'acesso negado pela conta Google'],
+  [/cannot read propert(y|ies) of (null|undefined)|is not a function|is not defined|unexpected token|syntaxerror/i, 'erro interno: tente de novo; se continuar, recarregue o aplicativo']];
+const traduzirErro = m => {
+  const t = String(m || ''), hit = TRAD_ERROS.find(([re]) => re.test(t)); if (!hit) return t;
+  const k = t.indexOf(': '), pre = k > 0 ? t.slice(0, k) : '';            // mantém o começo em português ("Não foi possível restaurar: ...")
+  return pre && /[áéíóúãõçê]|não|erro|falh|sem |cópia|backup|google/i.test(pre) ? pre + ': ' + hit[1] : hit[1].charAt(0).toUpperCase() + hit[1].slice(1) + '.';
+};
 function aviso(msg) {
+  msg = traduzirErro(msg);
   const el = document.createElement('div');
   el.className = 'toast align-items-center text-bg-dark border-0';
   el.setAttribute('role', 'status');
@@ -4426,16 +4625,16 @@ const ACOES = {
     await DB.transacao(() => DB.exec('INSERT INTO categorias(nome,tipo) VALUES (?,?)', [nome, $('#tipoCat').value])); render();
   },
   excluirCategoria: async id => { await DB.transacao(() => DB.exec('DELETE FROM categorias WHERE id=?', [Number(id)])); render(); },
-  exportarBanco: async () => { baixar(`financas-${HOJE}.sqlite`, DB.exportar(), 'application/x-sqlite3'); await DB.backupCriar('baixado'); await DB.transacao(() => setCfg('ultimo_backup', HOJE)); aviso('Backup baixado e guardado na lista.'); render(); },
-  backupAgora: async () => { await DB.backupCriar('manual'); await DB.transacao(() => setCfg('ultimo_backup', HOJE)); aviso('Backup feito.'); render(); },
-  backupRestaurar: async id => { if (!confirm('Voltar os dados para este backup? Antes, o app guarda uma cópia de como está agora.')) return; try { await DB.backupRestaurar(Number(id)); V.cartao = null; V.fatura = null; aviso('Backup restaurado.'); render(); } catch (err) { aviso('Não foi possível restaurar: ' + err.message); } },
-  backupBaixar: async id => { const b = await DB.backupBytes(Number(id)); if (b) baixar(`financas-backup-${id}.sqlite`, b, 'application/x-sqlite3'); },
-  backupExcluir: async id => { if (!confirm('Excluir este backup da lista?')) return; await DB.backupExcluir(Number(id)); carregarBackups(); },
+  exportarBanco: async () => { baixar(`financas-${HOJE}.sqlite`, DB.exportar(), 'application/x-sqlite3'); await DB.backupCriar('baixado'); await DB.transacao(() => setCfg('ultimo_backup', HOJE)); aviso('Cópia baixada e guardada na lista.'); render(); },
+  backupAgora: async () => { await DB.backupCriar('manual'); await DB.transacao(() => setCfg('ultimo_backup', HOJE)); aviso('Cópia de segurança feita.'); render(); },
+  backupRestaurar: async id => { if (!confirm('Voltar os dados para esta cópia? Antes, o aplicativo guarda uma cópia de como está agora.')) return; try { await DB.backupRestaurar(Number(id)); V.cartao = null; V.fatura = null; aviso('Cópia restaurada.'); render(); } catch (err) { aviso('Não foi possível restaurar: ' + err.message); } },
+  backupBaixar: async id => { const b = await DB.backupBytes(Number(id)); if (b) baixar(`financas-copia-${id}.sqlite`, b, 'application/x-sqlite3'); },
+  backupExcluir: async id => { if (!confirm('Excluir esta cópia da lista?')) return; await DB.backupExcluir(Number(id)); carregarBackups(); },
   exportarCsv,
   exemplo: carregarExemplo,
   zerar: async () => {
     const PALAVRA = 'DELETAR';
-    const corpo = `<div class="alerta-apagar"><i class="bi bi-exclamation-triangle-fill"></i><div>Apaga <b>todas</b> as contas, cartões, lançamentos, bens e cadastros deste aparelho. Uma cópia automática fica em <b>Últimos backups</b>.</div></div>
+    const corpo = `<div class="alerta-apagar"><i class="bi bi-exclamation-triangle-fill"></i><div>Apaga <b>todas</b> as contas, cartões, lançamentos, bens e cadastros deste aparelho. Uma cópia automática fica em <b>Últimas cópias de segurança</b>.</div></div>
       <label class="form-label mt-3">Para confirmar, digite <b class="palavra-apagar">${PALAVRA}</b></label>
       <input class="form-control text-uppercase" name="palavra" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${PALAVRA}">
       <div class="text-danger small mt-2" id="erro"></div>`;
@@ -4490,8 +4689,8 @@ document.addEventListener('change', async e => {
     return;
   }
   if (e.target.id !== 'arquivoBanco' || !e.target.files[0]) return;
-  if (!confirm('Restaurar este backup? Os dados atuais deste aparelho serão substituídos.')) { e.target.value = ''; return; }
-  try { await DB.backupCriar('antes de restaurar'); await DB.importar(await e.target.files[0].arrayBuffer()); V.cartao = null; V.fatura = null; aviso('Backup restaurado.'); render(); }
+  if (!confirm('Restaurar esta cópia? Os dados atuais deste aparelho serão substituídos.')) { e.target.value = ''; return; }
+  try { await DB.backupCriar('antes de restaurar'); await DB.importar(await e.target.files[0].arrayBuffer()); V.cartao = null; V.fatura = null; aviso('Cópia restaurada.'); render(); }
   catch (err) { aviso('Não foi possível restaurar: ' + err.message); }
 });
 
@@ -4512,7 +4711,7 @@ DB.iniciar().then(async () => {
   await DB.backupDiario();
   passoAbertura(95, 'Montando o painel…');
   render(); if (typeof iniciarAcesso === 'function') iniciarAcesso(); fecharAbertura();
-  setInterval(() => DB.backupDiario(), 60 * 60 * 1000); // app aberto por dias: continua fazendo o backup automático diário
+  setInterval(() => DB.backupDiario(), 60 * 60 * 1000); // aplicativo aberto por dias: continua fazendo o backup automático diário
   if (n) aviso(n + ' cobrança(s) de assinaturas lançada(s).');
 }).catch(err => {
   fecharAbertura();
@@ -4524,6 +4723,6 @@ DB.iniciar().then(async () => {
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && document.querySelector('link[rel=manifest]')) {
   navigator.serviceWorker.register('sw.js').catch(err => console.warn('Service worker não registrado:', err));
 }
-// o módulo de acesso (js/acesso.js) usa estas peças do app
+// o módulo de acesso (js/acesso.js) usa estas peças do aplicativo
 window.MF = { ACOES, esc, aviso, abrirJanela, fecharJanela, botoesPadrao, cfg, setCfg, V, render, titular, $, HOJE, rotData, baixar };
 })();

@@ -79,7 +79,7 @@ const bioSuportada = async () => {
     return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
   } catch (e) { return false; }
 };
-const motivoSemBio = () => location.protocol === 'file:' ? 'Para usar digital, rosto ou chave de acesso, abra o app instalado pelo endereço https (versão PWA). Aberto direto do arquivo, o navegador bloqueia esse recurso por segurança.' : 'Este aparelho ou navegador não oferece digital, rosto ou chave de acesso.';
+const motivoSemBio = () => location.protocol === 'file:' ? 'Para usar digital, rosto ou chave de acesso, abra o aplicativo instalado pelo endereço https (versão PWA). Aberto direto do arquivo, o navegador bloqueia esse recurso por segurança.' : 'Este aparelho ou navegador não oferece digital, rosto ou chave de acesso.';
 async function ativarBiometria() {
   const a = lerAcesso();
   const cred = await navigator.credentials.create({ publicKey: {
@@ -269,11 +269,11 @@ function blocoAcessoAjustes() {
       <button type="button" class="escolha" style="--ac:#f08c00" data-acao="novoCodigoRec"><span class="ab-ic"><i class="bi bi-life-preserver"></i></span><b>Código de recuperação</b><small class="mini">gerar um novo</small></button>
       <button type="button" class="escolha" style="--ac:#0ca678" data-acao="biometria"><span class="ab-ic"><i class="bi bi-fingerprint"></i></span><b>${a.bio ? 'Remover biometria' : 'Biometria / chave de acesso'}</b><small class="mini">digital, rosto ou PIN do aparelho</small></button>
       <button type="button" class="escolha" style="--ac:#e03131" data-acao="desativarSenha"><span class="ab-ic"><i class="bi bi-unlock"></i></span><b>Desativar senha</b><small class="mini">abrir sem pedir senha</small></button>`
-      : `<button type="button" class="escolha" style="--ac:#2f9e44" data-acao="criarSenha"><span class="ab-ic"><i class="bi bi-shield-plus"></i></span><b>Criar senha</b><small class="mini">proteger o app neste aparelho</small></button>`}
+      : `<button type="button" class="escolha" style="--ac:#2f9e44" data-acao="criarSenha"><span class="ab-ic"><i class="bi bi-shield-plus"></i></span><b>Criar senha</b><small class="mini">proteger o aplicativo neste aparelho</small></button>`}
     </div>
     <div class="row g-3 mt-1 align-items-end"><div class="col-sm-6 col-lg-4"><label class="form-label"><i class="bi bi-hourglass-split me-1"></i>Bloqueio automático</label>
       <select class="form-select" id="selBloqueio" ${on ? '' : 'disabled'}>${TEMPOS_BLOQUEIO.map(([v, r]) => `<option value="${v}" ${Number(a.bloqueio) === v ? 'selected' : ''}>${v ? 'Após ' + r + ' sem uso' : r}</option>`).join('')}</select></div>
-      <div class="col-sm-6 col-lg-8 mini">A senha impede que outra pessoa abra o app neste aparelho. Ela não criptografa o arquivo de backup.</div></div>
+      <div class="col-sm-6 col-lg-8 mini">A senha impede que outra pessoa abra o aplicativo neste aparelho. Ela não criptografa o arquivo da cópia de segurança.</div></div>
   </section></div>`;
 }
 function modalSenha(titulo, campos, ok) {
@@ -289,7 +289,7 @@ Object.assign(ACOES, {
   usuario: () => { const a = lerAcesso(), on = a.ativo && a.senha;
     abrirJanela('Conta – ' + nomeUsuario(), `<div class="ac-perfil mb-3"><button type="button" class="av-editar" data-acao="fotoPerfil" title="Foto de perfil">${avatar('grande')}<i class="bi bi-camera-fill"></i></button><div><b>${esc(nomeUsuario())}</b><div class="mini">${on ? 'Protegido por senha' : 'Sem senha'}${on && Number(a.bloqueio) ? ' · bloqueia após ' + TEMPOS_BLOQUEIO.find(x => x[0] === Number(a.bloqueio))?.[1] : ''}</div></div></div>
       <div class="grade-escolha">${on ? `<button type="button" class="escolha" style="--ac:#2366c4" data-acao="bloquearAgora"><span class="ab-ic"><i class="bi bi-lock"></i></span><b>Bloquear</b><small class="mini">volta de onde parou</small></button>
-      <button type="button" class="escolha" style="--ac:#e03131" data-acao="sairConta"><span class="ab-ic"><i class="bi bi-box-arrow-right"></i></span><b>Sair</b><small class="mini">volta ao início ao entrar</small></button>` : `<button type="button" class="escolha" style="--ac:#2f9e44" data-acao="criarSenha"><span class="ab-ic"><i class="bi bi-shield-plus"></i></span><b>Criar senha</b><small class="mini">proteger o app</small></button>`}
+      <button type="button" class="escolha" style="--ac:#e03131" data-acao="sairConta"><span class="ab-ic"><i class="bi bi-box-arrow-right"></i></span><b>Sair</b><small class="mini">volta ao início ao entrar</small></button>` : `<button type="button" class="escolha" style="--ac:#2f9e44" data-acao="criarSenha"><span class="ab-ic"><i class="bi bi-shield-plus"></i></span><b>Criar senha</b><small class="mini">proteger o aplicativo</small></button>`}
       <button type="button" class="escolha" style="--ac:#7048e8" data-acao="irSeguranca"><span class="ab-ic"><i class="bi bi-gear"></i></span><b>Acesso e segurança</b><small class="mini">senha, biometria, bloqueio</small></button></div>`,
       '<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Fechar</button>'); },
   irSeguranca: () => { fecharJanela(); ACOES.ir('ajustes'); setTimeout(() => document.querySelector('.ac-perfil')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 300); },
@@ -307,7 +307,7 @@ Object.assign(ACOES, {
   }),
   desativarSenha: () => modalSenha('Desativar senha', [['atual', 'Confirme sua senha']], async f => {
     const a = lerAcesso(); if (!(await confere(f.atual.value, a.senha))) return 'Senha incorreta.';
-    Object.assign(a, { ativo: false, senha: null, rec: null, bio: null }); await gravarAcesso(a); aviso('Senha desativada: o app abre direto.'); pintarUsuario();
+    Object.assign(a, { ativo: false, senha: null, rec: null, bio: null }); await gravarAcesso(a); aviso('Senha desativada: o aplicativo abre direto.'); pintarUsuario();
   }),
   biometria: async () => {
     const a = lerAcesso();

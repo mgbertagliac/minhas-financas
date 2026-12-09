@@ -386,6 +386,9 @@ const DB = (() => {
     add('lancamentos', 'chave_importacao', 'TEXT');
     db.run('CREATE INDEX IF NOT EXISTS ix_lanc_chave ON lancamentos(chave_importacao)');
     add('contas', 'banco', 'TEXT');
+    add('contas', 'benef_pagador', 'TEXT');                 // VR/VA: empresa | eu | outro
+    add('contas', 'benef_empresa_id', 'INTEGER');
+    add('contas', 'benef_pagador_nome', 'TEXT');
     add('lancamentos', 'bem_id', 'INTEGER');        // patrimônio relacionado
     add('lancamentos', 'tipo_gasto', 'TEXT');       // combustível, troca de óleo, revisão...
     add('lancamentos', 'km', 'INTEGER');            // hodômetro no dia
@@ -454,12 +457,25 @@ const DB = (() => {
       db.run(`UPDATE lancamentos SET pendente=1 WHERE assinatura_id IS NOT NULL AND forma NOT IN ('credito','credito_parcelado','pix_credito') AND substr(data,1,7)=strftime('%Y-%m','now','localtime')`);
       db.run('UPDATE parcelas SET pendente=1 WHERE lancamento_id IN (SELECT id FROM lancamentos WHERE pendente=1)');
     }
+    if (!db.exec("SELECT 1 FROM config WHERE chave='mig.mlivre'")[0]) {
+      db.run("INSERT OR REPLACE INTO config(chave, valor) VALUES ('mig.mlivre', '1')");
+      // compras do Mercado Livre importadas antes caíram em "Mercado": passam para "Compras"
+      const id = n => { const r = db.exec('SELECT id FROM categorias WHERE nome=?', [n])[0]; return r ? r.values[0][0] : null; }, de = id('Mercado'), para = id('Compras');
+      if (de && para) {
+        const cond = "categoria_id=" + de + " AND (lower(descricao) LIKE '%mercado livre%' OR lower(descricao) LIKE '%mercadolivre%' OR lower(descricao) LIKE '%mercado pago%' OR lower(descricao) LIKE '%mercadopago%')";
+        db.run('UPDATE parcelas SET categoria_id=' + para + ' WHERE ' + cond); db.run('UPDATE lancamentos SET categoria_id=' + para + ' WHERE ' + cond);
+      }
+    }
     add('planos_saude', 'pagador', "TEXT NOT NULL DEFAULT 'eu'");   // eu | empresa | outro
     add('planos_saude', 'pagador_nome', 'TEXT');                     // quem paga, quando é outra pessoa
     add('planos_saude', 'minha_parte', 'REAL');                      // plano pela empresa: quanto eu pago (0 = empresa paga tudo)   // fixo pausado porque a conta/cartão/bem/empresa foi arquivado (volta ao reativar)
     add('empresas', 'vinculo', "TEXT NOT NULL DEFAULT 'CLT'");
     add('empresas', 'imposto_pct', 'REAL');   // salário/benefício que vem de uma empresa cadastrada
     // versões antigas: cada "fonte" de salário vira uma empresa cadastrada
+    if (!db.exec("SELECT 1 FROM config WHERE chave='mig.benefpag'")[0]) { // liga cartões VR/VA já existentes à empresa que faz a recarga
+      db.run("INSERT OR REPLACE INTO config(chave, valor) VALUES ('mig.benefpag', '1')");
+      db.run("UPDATE contas SET benef_pagador='empresa', benef_empresa_id=(SELECT empresa_id FROM assinaturas a WHERE a.conta_id=contas.id AND a.tipo='R' AND a.empresa_id IS NOT NULL LIMIT 1) WHERE tipo='Benefício' AND benef_pagador IS NULL AND EXISTS (SELECT 1 FROM assinaturas a WHERE a.conta_id=contas.id AND a.tipo='R' AND a.empresa_id IS NOT NULL)");
+    }
     if (!db.exec("SELECT 1 FROM config WHERE chave='mig.cats2'")[0]) {
       db.run("INSERT OR REPLACE INTO config(chave, valor) VALUES ('mig.cats2', '1')");
       CATEGORIAS_2.forEach(x => db.run('INSERT OR IGNORE INTO categorias(nome,tipo) VALUES (?,?)', x));
