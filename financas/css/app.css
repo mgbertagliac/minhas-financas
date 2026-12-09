@@ -1087,3 +1087,16 @@ tr.imp-parecido td{background:#fffaf0}
 /* confirmar recebimento: diferença do previsto */
 .conf-dif{min-height:1.2em;font-weight:600}
 .conf-prev{padding:.7rem .9rem .7rem 3.2rem;border-radius:14px;background:linear-gradient(135deg,#eef6ff,#f3f0ff);border:1px solid #d9e6fb}
+
+/* benefícios da empresa: cartão legível */
+.ben-card{container-type:inline-size;padding:.85rem .9rem;margin-bottom:.6rem;border-radius:16px;background:var(--bs-body-bg);border:1px solid var(--mf-campo-borda,#e3e8f0);border-left:4px solid #3aa56b;box-shadow:0 2px 8px rgba(30,60,110,.05)}
+.ben-card .form-label{font-size:.82rem;font-weight:600;margin-bottom:.3rem;white-space:nowrap}
+.ben-card .form-select,.ben-card .form-control{font-size:1rem;min-height:44px}
+.ben-grade{display:grid;gap:.6rem;grid-template-columns:1fr 1fr;grid-template-areas:"op uso" "val dia" "rem rem";align-items:end}
+.ben-op{grid-area:op}.ben-uso{grid-area:uso}.ben-val{grid-area:val}.ben-dia{grid-area:dia}.ben-rem{grid-area:rem}
+.ben-rem .btn{width:100%;min-height:40px}
+@container (min-width:430px){.ben-grade{grid-template-columns:1fr 1fr 44px;grid-template-areas:"op uso uso" "val dia rem"}.ben-rem .btn{width:44px;height:44px;padding:0}}
+@container (min-width:640px){.ben-grade{grid-template-columns:1.3fr 1.1fr 1fr .8fr 44px;grid-template-areas:"op uso val dia rem"}}
+.ben-rem{display:flex;justify-content:flex-end}
+.ben-rem .btn{width:auto;min-height:34px;border-radius:10px}
+@container (min-width:430px){.ben-rem .btn{width:44px;height:44px}.ben-rem-txt{display:none}}

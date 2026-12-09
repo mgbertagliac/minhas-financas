@@ -1849,12 +1849,14 @@ const beneficiosDaEmpresa = id => DB.todos("SELECT a.*, c.banco operadora, c.nom
 const dasDaEmpresa = id => DB.um("SELECT * FROM assinaturas WHERE empresa_id=? AND tipo='D' AND tipo_gasto='DAS' ORDER BY ativo DESC, id LIMIT 1", [id]);
 const brutoEmpresa = id => { const s = salarioDaEmpresa(id); return s ? (s.bruto || s.valor || 0) : 0; };
 const USO_DESC = { 'Refeição': 'Vale-refeição', 'Alimentação': 'Vale-alimentação' };
-const linhaBeneficio = (b = {}) => `<div class="parte painel p-2 mb-2 item-ben" data-aid="${b.id || ''}" data-conta="${b.conta_id || ''}"><div class="row g-2 align-items-end">
-  <div class="col-6 col-sm-4"><label class="form-label small mb-1">Operadora</label><select class="form-select form-select-sm" name="ben_op">${empresasBenef().map(o => `<option ${o === (b.operadora || 'Pluxee') ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></div>
-  <div class="col-6 col-sm-3"><label class="form-label small mb-1">Uso</label><select class="form-select form-select-sm" name="ben_uso">${[...USOS_BENEFICIO, 'Transporte'].map(u => `<option ${u === (b.uso || 'Refeição') ? 'selected' : ''}>${u}</option>`).join('')}</select></div>
-  <div class="col-5 col-sm-2"><label class="form-label small mb-1">Valor/mês</label>${campoM('dinheiro', 'ben_valor', b.valor ?? '')}</div>
-  <div class="col-5 col-sm-2"><label class="form-label small mb-1">Dia útil</label>${campoM('int', 'ben_dia', b.dia ?? 1, 'data-min="1" data-max="23" maxlength="2"')}</div>
-  <div class="col-2 col-sm-1"><button type="button" class="btn btn-sm btn-outline-danger w-100 rem-ben" aria-label="Remover benefício"><i class="bi bi-trash"></i></button></div></div></div>`;
+const linhaBeneficio = (b = {}) => `<div class="parte item-ben ben-card" data-aid="${b.id || ''}" data-conta="${b.conta_id || ''}">
+  <div class="ben-grade">
+    <div class="ben-op"><label class="form-label">Operadora</label><select class="form-select" name="ben_op">${empresasBenef().map(o => `<option ${o === (b.operadora || 'Pluxee') ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></div>
+    <div class="ben-uso"><label class="form-label">Uso</label><select class="form-select" name="ben_uso">${[...USOS_BENEFICIO, 'Transporte'].map(u => `<option ${u === (b.uso || 'Refeição') ? 'selected' : ''}>${u}</option>`).join('')}</select></div>
+    <div class="ben-val"><label class="form-label">Valor por mês</label>${campoM('dinheiro', 'ben_valor', b.valor ?? '')}</div>
+    <div class="ben-dia"><label class="form-label">Cai no dia útil</label>${campoM('int', 'ben_dia', b.dia ?? 1, 'data-min="1" data-max="23" maxlength="2"')}</div>
+    <div class="ben-rem"><button type="button" class="btn btn-outline-danger btn-sm rem-ben" aria-label="Remover benefício" title="Remover benefício"><i class="bi bi-trash"></i><span class="ben-rem-txt"> Remover</span></button></div>
+  </div></div>`;
 const planosDaEmpresa = id => DB.todos("SELECT * FROM planos_saude WHERE ativo=1 AND empresa_id=? AND (pagador='empresa' OR (pagador='eu' AND pagamento='folha')) ORDER BY tipo DESC", [id]);
 const textoPagPlano = p => { const m = custoMeuPlano(p); if (p.pagador === 'empresa') return m > 0 ? `empresa paga ${p.valor > 0 ? dinheiro(r2(p.valor - m)) : 'parte'} · você ${dinheiro(m)}${p.pagamento === 'folha' ? ' no salário' : ''}` : 'pago pela empresa'; return p.pagamento === 'folha' ? 'desconto ' + dinheiro(m) + ' no salário' : dinheiro(m); };
 const rotPlanoEmp = p => `${p.tipo === 'odonto' ? 'Odonto' : 'Plano'} ${p.operadora || ''} · ${textoPagPlano(p)}`;
