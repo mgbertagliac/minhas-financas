@@ -1736,15 +1736,19 @@ function resumoHolerite(bruto, itens) {
 /* lança automaticamente salário, rendas e gastos fixos, do início até o mês atual */
 /* ---------- confirmação: o que foi lançado sozinho só entra no saldo depois de você confirmar ---------- */
 const pendentes = (ate = null) => DB.todos(`SELECT l.*, c.nome conta_nome, c.tipo conta_tipo FROM lancamentos l LEFT JOIN contas c ON c.id=l.conta_id WHERE l.pendente=1 ${ate ? 'AND l.data<=?' : ''} ORDER BY l.data, l.id`, ate ? [ate] : []);
+function confirmarLancBD(lid, mud = {}) {   // dentro de uma transação
+  const l = DB.um('SELECT * FROM lancamentos WHERE id=?', [lid]); if (!l) return null;
+  const d = { ...l, ...mud, pendente: 0 };
+  DB.exec('UPDATE lancamentos SET valor=?, data=?, conta_id=?, observacao=?, pendente=0 WHERE id=?', [d.valor, d.data, d.conta_id, d.observacao, lid]);
+  DB.exec('DELETE FROM parcelas WHERE lancamento_id=?', [lid]);
+  gerarParcelas(lid, d);
+  DB.exec('UPDATE recebimentos SET liquido=?, data=?, conta_id=? WHERE lancamento_id=?', [d.valor, d.data, d.conta_id, lid]);
+  return d;
+}
 async function confirmarLanc(lid, mud = {}) {
   const l = DB.um('SELECT * FROM lancamentos WHERE id=?', [lid]); if (!l) return;
-  const d = { ...l, ...mud, pendente: 0 };
-  await DB.transacao(() => {
-    DB.exec('UPDATE lancamentos SET valor=?, data=?, conta_id=?, observacao=?, pendente=0 WHERE id=?', [d.valor, d.data, d.conta_id, d.observacao, lid]);
-    DB.exec('DELETE FROM parcelas WHERE lancamento_id=?', [lid]);
-    gerarParcelas(lid, d);
-    DB.exec('UPDATE recebimentos SET liquido=?, data=?, conta_id=? WHERE lancamento_id=?', [d.valor, d.data, d.conta_id, lid]);
-  });
+  let d = null;
+  await DB.transacao(() => { d = confirmarLancBD(lid, mud); });
   aviso(`${l.tipo === 'R' ? 'Recebimento' : 'Pagamento'} confirmado: ${dinheiro(d.valor)} ${l.tipo === 'R' ? 'entrou' : 'saiu'}${d.conta_id ? ' em ' + (conta(d.conta_id)?.nome || 'conta') : ''}.`); render();
 }
 function abrirConfirmar(lid) {
@@ -4122,7 +4126,7 @@ function calcularImp() {
     const ref = datas.pop() || brutas.map(b => b.data).filter(Boolean).sort().pop() || HOJE;
     IMP.fat = faturaDaCompra(c, ref);
   }
-  const vistos = new Map(), usados = new Set(), usadosMao = new Set();
+  const vistos = new Map(), usados = new Set(), usadosMao = new Set(), usadosSal = new Set();
   IMP.linhasCalc = brutas.map(b => {
     const r = { ...b, valida: !!b.data && isFinite(b.valor) && b.valor !== 0 && !!String(b.desc).trim(), avisos: [] };
     if (r.valida && RE_SALDO.test(normTxt(b.desc))) { r.valida = false; r.avisos.push('linha de saldo/total do extrato (não é lançamento)'); return r; }
@@ -4152,9 +4156,24 @@ function calcularImp() {
         .find(x => !usados.has(x.id) && parecida(x));
       if (x) { dup = true; usados.add(x.id); if (Math.abs(x.valor - r.abs) >= 0.005) r.ajuste = { id: x.id, de: x.valor, para: r.abs }; }
     }
+    if (!dup && !ehCartao && r.tipo === 'R') {
+      // renda fixa já confirmada à mão com o mesmo valor, perto da data: já está no aplicativo
+      const conf = DB.todos("SELECT id FROM lancamentos WHERE tipo='R' AND pendente=0 AND assinatura_id IS NOT NULL AND conta_id=? AND abs(valor-?)<0.005 AND data BETWEEN ? AND ? AND (chave_importacao IS NULL OR chave_importacao=?)", [id, r.abs, addDias(b.data, -5), addDias(b.data, 5), r.chave]).find(x => !usadosSal.has(x.id));
+      if (conf) { dup = true; usadosSal.add(conf.id); }
+      else {
+        // depósito do salário / renda fixa "a confirmar": o valor pode variar (ex.: previsto 3.000, caiu 2.900)
+        const ehSal = /salar|folha|pagto|pagamento de sal|proventos|vencimentos|credito sal|cred sal|remunera|holerite/.test(normTxt(b.desc));
+        const pend = DB.todos("SELECT l.id, l.descricao, l.valor, l.data, l.conta_id, c.tipo ctipo FROM lancamentos l LEFT JOIN contas c ON c.id=l.conta_id WHERE l.tipo='R' AND l.pendente=1 AND l.assinatura_id IS NOT NULL AND l.data BETWEEN ? AND ?", [addDias(b.data, -12), addDias(b.data, 12)])
+          .filter(x => !usadosSal.has(x.id) && x.ctipo !== 'Benefício' && (x.conta_id === id || x.conta_id == null || ehSal))
+          .map(x => ({ ...x, dif: Math.abs(x.valor - r.abs) / x.valor, mesmaConta: x.conta_id === id }))
+          .filter(x => x.dif <= (ehSal ? 0.5 : 0.25))
+          .sort((a, z) => (z.mesmaConta - a.mesmaConta) || (a.dif - z.dif));
+        if (pend[0]) { const x = pend[0]; usadosSal.add(x.id); r.salario = { lid: x.id, desc: x.descricao, prev: x.valor }; r.cat = DB.valor('SELECT categoria_id FROM lancamentos WHERE id=?', [x.id]) || r.cat; }
+      }
+    }
     r.dup = dup; if (dup) r.avisos.push('já existe no aplicativo');
     // lançado à mão com outro nome: não bloqueia, mas fica desmarcado para você conferir
-    if (!dup) { const x = cand.find(x => !usados.has(x.id) && !usadosMao.has(x.id) && x.imp == null); if (x) { r.parecido = `${x.descricao} · ${rotData(x.data).slice(0, 5)}`; usadosMao.add(x.id); r.avisos.push('parecido com um lançamento já feito'); } }
+    if (!dup && !r.salario) { const x = cand.find(x => !usados.has(x.id) && !usadosMao.has(x.id) && x.imp == null); if (x) { r.parecido = `${x.descricao} · ${rotData(x.data).slice(0, 5)}`; usadosMao.add(x.id); r.avisos.push('parecido com um lançamento já feito'); } }
     if (!dup && occ > 1) r.avisos.push('repetida no arquivo');
     return r;
   });
@@ -4273,7 +4292,7 @@ function renderImpPrevia() {
     <tbody>${L.map((r, i) => { const cn = r.valida ? nomeCat(r.cat) : ''; return `<tr class="${r.valida ? '' : 'imp-inval'} ${r.dup ? 'imp-dup' : ''} ${r.parecido ? 'imp-parecido' : ''}">
       <td>${r.dup ? '<i class="bi bi-lock-fill imp-cadeado" title="Já está no aplicativo: não será importado de novo"></i>' : `<input class="form-check-input" type="checkbox" data-lin="${i}" ${IMP.marc[i] ? 'checked' : ''} ${r.valida ? '' : 'disabled'}>`}</td>
       <td class="text-nowrap imp-data">${r.data ? rotData(r.data).slice(0, 5) + '<small>/' + r.data.slice(2, 4) + '</small>' : '—'}</td>
-      <td class="imp-desc"><span>${esc(r.desc)}</span>${r.parc ? ` <span class="imp-parc">${r.parc.x}/${r.parc.y}</span>` : ''}${r.ajuste ? ` <span class="imp-tag imp-tag-aj" title="O banco arredondou diferente: o valor da parcela será corrigido"><i class="bi bi-pencil"></i> corrigir ${dinheiro(r.ajuste.de)} → ${dinheiro(r.ajuste.para)}</span>` : r.dup ? ' <span class="imp-tag imp-tag-dup"><i class="bi bi-check2-all"></i> já importado</span>' : r.parecido ? ` <span class="imp-tag imp-tag-par" title="Confira: marque só se for outro gasto"><i class="bi bi-exclamation-triangle"></i> parecido com: ${esc(r.parecido)}</span>` : r.avisos.includes('repetida no arquivo') ? ' <span class="imp-tag imp-tag-rep"><i class="bi bi-files"></i> repete no arquivo</span>' : ''}<div class="imp-cat-m">${cn ? `<button type="button" class="imp-cat" style="--cc:${corCategoria(cn)}" data-catpick="${i}" title="Trocar categoria"><i class="bi ${iconeCategoria(cn)}"></i><span>${esc(cn)}</span><i class="bi bi-chevron-down imp-cat-seta"></i></button>` : ''}</div>${r.avisos.length ? `<div class="imp-aviso"><i class="bi ${r.dup ? 'bi-files' : r.pagamento ? 'bi-credit-card' : 'bi-exclamation-triangle'}"></i> ${esc(r.avisos.join(' · '))}</div>` : ''}</td>
+      <td class="imp-desc"><span>${esc(r.desc)}</span>${r.parc ? ` <span class="imp-parc">${r.parc.x}/${r.parc.y}</span>` : ''}${r.salario ? ` <span class="imp-tag imp-tag-sal" title="Em vez de criar uma receita nova, confirma o recebimento que estava a confirmar, com o valor do extrato"><i class="bi bi-cash-coin"></i> confirma ${esc(r.salario.desc)} (previsto ${dinheiro(r.salario.prev)}${Math.abs(r.salario.prev - r.abs) >= 0.005 ? ', caiu ' + dinheiro(r.abs) : ''})</span>` : ''}${r.ajuste ? ` <span class="imp-tag imp-tag-aj" title="O banco arredondou diferente: o valor da parcela será corrigido"><i class="bi bi-pencil"></i> corrigir ${dinheiro(r.ajuste.de)} → ${dinheiro(r.ajuste.para)}</span>` : r.dup ? ' <span class="imp-tag imp-tag-dup"><i class="bi bi-check2-all"></i> já importado</span>' : r.parecido ? ` <span class="imp-tag imp-tag-par" title="Confira: marque só se for outro gasto"><i class="bi bi-exclamation-triangle"></i> parecido com: ${esc(r.parecido)}</span>` : r.avisos.includes('repetida no arquivo') ? ' <span class="imp-tag imp-tag-rep"><i class="bi bi-files"></i> repete no arquivo</span>' : ''}<div class="imp-cat-m">${cn ? `<button type="button" class="imp-cat" style="--cc:${corCategoria(cn)}" data-catpick="${i}" title="Trocar categoria"><i class="bi ${iconeCategoria(cn)}"></i><span>${esc(cn)}</span><i class="bi bi-chevron-down imp-cat-seta"></i></button>` : ''}</div>${r.avisos.filter(a => !/já existe no aplicativo|repetida no arquivo|parecido com/.test(a)).length ? `<div class="imp-aviso"><i class="bi ${r.dup ? 'bi-files' : r.pagamento ? 'bi-credit-card' : 'bi-exclamation-triangle'}"></i> ${esc(r.avisos.filter(a => !/já existe no aplicativo|repetida no arquivo|parecido com/.test(a)).join(' · '))}</div>` : ''}</td>
       <td class="imp-col-cat">${cn ? `<button type="button" class="imp-cat" style="--cc:${corCategoria(cn)}" data-catpick="${i}" title="Trocar categoria"><i class="bi ${iconeCategoria(cn)}"></i><span>${esc(cn)}</span><i class="bi bi-chevron-down imp-cat-seta"></i></button>` : ''}</td>
       <td class="valor text-end ${r.tipo === 'R' ? 'pos' : ''}">${r.valida ? (r.tipo === 'R' ? '+ ' : '− ') + dinheiro(r.abs) : esc(String(r.valor))}</td></tr>`; }).join('')}</tbody></table></div>
   <p class="mini mt-2 mb-0"><i class="bi bi-lightbulb me-1"></i>A categoria é sugerida pela descrição: toque nela para trocar antes de importar. O que já está no aplicativo fica <b>bloqueado</b> <i class="bi bi-lock-fill"></i> e não entra de novo; o que for parecido com algo lançado à mão fica desmarcado para você conferir.</p>`;
@@ -4303,6 +4322,7 @@ async function salvarImportacao() {
   await DB.transacao(() => {
     const iid = DB.exec('INSERT INTO importacoes(arquivo,destino,qtd) VALUES (?,?,?)', [IMP.nome, destNome, sel.length]);
     for (const r of sel) {
+      if (r.salario) { confirmarLancBD(r.salario.lid, { valor: r.abs, data: r.data, conta_id: id }); DB.exec('UPDATE lancamentos SET chave_importacao=? WHERE id=?', [r.chave, r.salario.lid]); continue; }
       const desc = String(r.desc).trim().slice(0, 120);
       const n = r.parc ? r.parc.y : 1;
       const forma = ehCartao ? (r.parc ? 'credito_parcelado' : 'credito') : /pix/i.test(desc) ? 'pix' : /boleto|transf|ted|doc\b/i.test(desc) ? 'transferencia' : 'debito';

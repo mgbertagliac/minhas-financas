@@ -1136,3 +1136,4 @@ tr.imp-parecido td{background:#fffaf0}
 .parc-ed{display:flex;flex-direction:column;gap:.2rem;margin:0}
 .parc-ed>span{font-size:.78rem;font-weight:600;color:var(--bs-secondary-color);white-space:nowrap}
 .imp-tag-aj{background:#fff3bf;color:#a15c00}
+.imp-tag-sal{background:#d3f9d8;color:#2b8a3e;white-space:normal}
