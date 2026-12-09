@@ -1189,6 +1189,37 @@ tr.imp-parecido td{background:#fffaf0}
 .imp-map{padding-left:.55rem;padding-right:1.6rem;background-position:right .4rem center;font-size:.85rem}
 @media (max-width:400px){.imp-map{font-size:.78rem;padding-left:.45rem;padding-right:1.35rem;background-position:right .3rem center;background-size:10px}}
 
+/* importação: vincular a um lançamento que já existe */
+.imp-vinc{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;margin-top:.35rem;padding:.3rem .45rem;border-radius:10px;background:var(--mf-seg-bg,#f1f4f9);border:1px dashed var(--mf-bt-borda,#d6dde8);max-width:520px}
+.imp-vinc.on{background:#e7f5ff;border:1px solid #74c0fc}
+.imp-vinc-chk{display:inline-flex;align-items:center;gap:.3rem;font-size:.78rem;font-weight:700;margin:0;white-space:nowrap;cursor:pointer;color:#1971c2}
+.imp-vinc-chk .form-check-input{margin:0}
+.imp-vinc .form-select{flex:1 1 180px;min-width:0;font-size:.78rem;padding-top:.2rem;padding-bottom:.2rem;min-height:30px}
+tr.imp-vinculada td{background:#f3f9ff}
+.imp-vinc .form-select{flex:1 1 100%;font-size:.76rem;padding-left:.45rem;padding-right:1.5rem;background-position:right .35rem center}
+tr.imp-vinc-tr td{border-top:0;padding-top:0}
+tr.imp-vinc-tr .imp-vinc{margin-top:0;max-width:none}
+@media (min-width:576px){tr.imp-vinc-tr .imp-vinc{max-width:560px}}
+
+/* avisos não cobrem os botões das janelas */
+body.modal-open #avisos{top:0;bottom:auto!important}
+#avisos{pointer-events:none}#avisos .toast{pointer-events:auto}
+@media (max-width:575.98px){tr.imp-vinc-tr .imp-vinc{position:sticky;left:4px;width:calc(100vw - 80px);max-width:calc(100vw - 80px)}}
+@media (max-width:575.98px){
+  .imp-tabela table{table-layout:fixed;width:100%}
+  .imp-tabela thead th:nth-child(1),.imp-tabela tbody tr:not(.imp-vinc-tr) td:nth-child(1){width:34px;padding-left:8px;padding-right:2px}
+  .imp-tabela thead th:nth-child(2),.imp-tabela tbody tr:not(.imp-vinc-tr) td:nth-child(2){width:50px;padding-left:2px;padding-right:2px}
+  .imp-tabela thead th:nth-child(5),.imp-tabela tbody tr:not(.imp-vinc-tr) td:nth-child(5){width:96px;padding-left:2px}
+  .imp-tabela .imp-data small{display:none}
+  .imp-tabela td.valor{font-size:.86rem;white-space:nowrap}
+  .imp-desc{word-break:break-word;font-size:.9rem}
+  tr.imp-vinc-tr .imp-vinc{position:static;width:auto;max-width:none}
+}
+@media (max-width:575.98px){
+  .imp-tabela table{table-layout:auto;width:100%!important;min-width:0!important}
+  .imp-desc{word-break:normal;overflow-wrap:anywhere;width:auto}
+}
+
 </style>
 </head>
 <body>
@@ -1209,7 +1240,7 @@ tr.imp-parecido td{background:#fffaf0}
     <div class="container-fluid px-3 px-xl-4 gap-1">
       <a href="#" class="navbar-brand d-flex align-items-center gap-2 me-0 marca-topo" data-acao="ir" data-id="painel" title="Voltar ao início">
         <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAYAAABS3GwHAAADdElEQVR4Xu3dwW3cVhRAUctIAVpooQrSSrZpIJ0EXhjuxA1km1bSjAIFGEDxwpYlku+T95y1xCGH7/LPCJzR3f3D49MHiPoYPW74jwBIEwBpAiBNAKQJgDQBkCYA0gRAmgBIEwBpAiBNAKQJgDQBkCYA0gRAmgBIEwBpAiBNAKQJgDQBkCYA0gRAmgBIEwBpAiBNAKQJgDQBkCYA0gRAmgBIEwBpAiBNAKQJgDQBkCYA0gRAmgBIEwBpAiBNAKQJgDQBkCYA0gRAmgBIEwBpAiBNAKQJgDQBkCYA0n5Z9eg//f3PqrvGG33+7dc3/uZ+7u4fHp/22/zPM/jXt1IIS70EMvwNK53nJVaAlZ4QjjW9Giy1AsDRxgNw9W+bPv+jAUwfPGuYnIPRAGDaWACT1bOeqXkYCwBWIADSBECaAEgTAGkCIE0ApAmAtCXuBoUpVgDSBECaAEgTAGkCIE0ApAmANAGQJgDSBECaAEgTAGkCIE0ApI39f4Cp74FhXRNflGsFIE0ApAmANAGQJgDSBECaAEgTAGkCIE0ApAmAtLF7gVjLn3/98d0d+vL717V2eCMCiPvR4N/cfu5qIQgg6rWD/62rheA9QNBbh/+lLbaxgtOsABP3ir/Xip952HJwn7d19pdEp1gBzjj8z1bb7y2H/9v3Bmd1igB4vz2G/woRCIA0AQTsefU/+yogANIEcHFHXP3PvAoIgDQBkCYA0gRAmgBIEwBpAiDtFAGseFfla6yw30ferXnkY23lNLdDrzBMXM8pVgDe54gr8xGPsQcBkCaAiD2v0Htue28CCNljUPfY5pEEELPlwG65rSkCCNpicLfYxgpO82dQtnUb4J/9vMBVBv9GAHGvDeFqgy8A/ueqA/4j3gOQJgDSBECaAEgTAGljAaz2xbHMmpqHsQBgBaMBTFXPWibnYDSAZ5MHz7zp8z8eAEy6u394fJrcgZd87rdj+sp/s9QKsMqTwr5WOs9LrQBWg2tbafBvlg0AjrDUSyA4mgBIEwBpAiBNAKQJgDQBkCYA0gRAmgBIEwBpAiBNAKQJgDQBkCYA0gRAmgBIEwBpAiBNAKQJgDQBkCYA0gRAmgBIEwBpAiBNAKQJgDQBkCYA0gRAmgBIEwBpAiBNAKQJgDQBkCYA0gRAmgBIEwBpAiBNAKQJgDQBkCYA0v4Fknx7Kvve7GMAAAAASUVORK5CYII=" alt="" width="30" height="30" class="rounded flex-none">
-        <span class="fw-bold text-truncate">Minhas Finanças</span> <small class="text-white-50 fw-normal versao-app" style="font-size:.7rem">v3.2.1 · atualizado 09/12 16:40</small>
+        <span class="fw-bold text-truncate">Minhas Finanças</span> <small class="text-white-50 fw-normal versao-app" style="font-size:.7rem">v3.2.1</small>
       </a>
       <div class="seletor-mes d-flex align-items-center" id="seletorMes">
         <button class="btn btn-sm btn-link text-white" data-acao="mesAnterior" aria-label="Mês anterior"><i class="bi bi-chevron-left"></i></button>
@@ -2595,6 +2626,56 @@ function inserirLancamento(d, extra = {}) {
   return lid;
 }
 /* exclui um lançamento e tudo o que depende dele */
+// excluir um lançamento que veio do salário/fixo ou que foi ligado a uma linha do banco: escolher o que fazer
+function escolherExclusao(l, temReceb) {
+  const doFixo = l.assinatura_id && !l.pendente, vinculado = l.chave_importacao && !l.importacao_id;
+  const op = [];
+  if (doFixo) op.push(['pendente', 'bi-hourglass-split', '#f08c00', 'Voltar para “A confirmar”', 'sai do saldo e fica esperando você confirmar de novo']);
+  if (vinculado) op.push(['desvincular', 'bi-link-45deg', '#1c7ed6', 'Desfazer vínculo com o banco', 'o lançamento fica; a linha do extrato volta a aparecer na próxima importação']);
+  op.push(['excluir', 'bi-trash', '#e03131', 'Excluir de vez', doFixo ? 'some deste mês (o fixo continua nos próximos)' : 'apaga o lançamento' + (temReceb ? ' (o reembolso recebido continua)' : '')]);
+  abrirJanela('Excluir lançamento', `<p class="mini mb-3"><b>${esc(l.descricao)}</b> · ${dinheiro(l.valor)} · ${rotData(l.data)}</p><div class="grade-escolha">${op.map(([v, ic, cor, t, d]) => `<button type="button" class="escolha" style="--ac:${cor}" data-exc="${v}"><span class="ab-ic"><i class="bi ${ic}"></i></span><b>${t}</b><small class="mini">${d}</small></button>`).join('')}</div>`,
+    '<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>', () => {
+      document.querySelectorAll('#janela [data-exc]').forEach(b => b.onclick = async () => {
+        const v = b.dataset.exc;
+        await DB.transacao(() => {
+          if (v === 'pendente') { DB.exec('UPDATE lancamentos SET pendente=1, chave_importacao=NULL WHERE id=?', [l.id]); DB.exec('UPDATE parcelas SET pendente=1 WHERE lancamento_id=?', [l.id]); }
+          else if (v === 'desvincular') DB.exec('UPDATE lancamentos SET chave_importacao=NULL WHERE id=?', [l.id]);
+          else { DB.exec('DELETE FROM recebimentos WHERE lancamento_id=?', [l.id]); excluirLancamentoBD(l.id); }
+        });
+        fecharJanela(); aviso(v === 'pendente' ? 'Voltou para “A confirmar”.' : v === 'desvincular' ? 'Vínculo desfeito: a linha do banco aparece de novo na próxima importação.' : 'Lançamento excluído.'); render();
+      });
+    });
+}
+// fixo parado/apagado: o que ainda estava "a confirmar" sai (nunca contou no saldo); se o fixo voltar, é lançado de novo
+function removerPendentesFixo(aid) {
+  let n = 0;
+  DB.todos('SELECT id, data FROM lancamentos WHERE assinatura_id=? AND pendente=1', [aid]).forEach(l => {
+    DB.exec('DELETE FROM recebimentos WHERE lancamento_id=?', [l.id]); excluirLancamentoBD(l.id);
+    DB.exec('DELETE FROM assinatura_meses WHERE assinatura_id=? AND competencia=?', [aid, l.data.slice(0, 7)]); n++;
+  });
+  return n;
+}
+// apaga uma conta e tudo que é dela, soltando o que só aponta para ela (o banco recusa apagar se algo ainda apontar)
+function excluirContaBD(id) {
+  DB.todos('SELECT id FROM assinaturas WHERE conta_id=?', [id]).forEach(a => removerPendentesFixo(a.id));
+  DB.todos('SELECT id FROM lancamentos WHERE conta_id=?', [id]).forEach(x => { DB.exec('DELETE FROM recebimentos WHERE lancamento_id=?', [x.id]); excluirLancamentoBD(x.id); });
+  DB.exec('DELETE FROM parcelas WHERE conta_id=?', [id]);
+  DB.exec('UPDATE assinaturas SET ativo=0, conta_id=NULL WHERE conta_id=?', [id]);
+  ['renegociacoes', 'pagamentos_fatura', 'reembolsos', 'recebimentos'].forEach(t => DB.exec(`UPDATE ${t} SET conta_id=NULL WHERE conta_id=?`, [id]));
+  DB.exec('DELETE FROM contas WHERE id=?', [id]);
+}
+function excluirEmpresaBD(id) {
+  DB.todos('SELECT id FROM assinaturas WHERE empresa_id=?', [id]).forEach(a => removerPendentesFixo(a.id));
+  DB.exec('UPDATE assinaturas SET ativo=0, empresa_id=NULL, arquivo_ref=NULL WHERE empresa_id=?', [id]);
+  DB.exec('UPDATE planos_saude SET empresa_id=NULL WHERE empresa_id=?', [id]);
+  // cartões benefício criados para ela e nunca usados também saem
+  DB.todos("SELECT id FROM contas WHERE tipo='Benefício' AND benef_empresa_id=?", [id]).forEach(c => {
+    const usado = DB.valor('SELECT COUNT(*) FROM parcelas WHERE conta_id=? AND pendente=0', [c.id]);
+    if (usado) DB.exec('UPDATE contas SET benef_empresa_id=NULL WHERE id=?', [c.id]);
+    else excluirContaBD(c.id);
+  });
+  DB.exec('DELETE FROM empresas WHERE id=?', [id]);
+}
 function excluirLancamentoBD(lid) {
   DB.exec('DELETE FROM parcelas WHERE lancamento_id=?', [lid]);
   DB.exec('DELETE FROM itens_servico WHERE lancamento_id=?', [lid]);
@@ -2976,6 +3057,8 @@ function abrirLancamento(id, padrao = {}) {
     const bx = $('#btnExcluir');
     if (bx) bx.onclick = async () => {
       const temReceb = r && r.status === 'recebido';
+      const doFixo = l.assinatura_id && !l.pendente, vinculado = l.chave_importacao && !l.importacao_id;
+      if (doFixo || vinculado) return escolherExclusao(l, temReceb);
       if (!confirm('Excluir este lançamento e todas as parcelas dele?' + (temReceb ? ' O reembolso já recebido continua registrado como receita.' : ''))) return;
       await DB.transacao(() => excluirLancamentoBD(l.id));
       fecharJanela(); aviso('Lançamento excluído.'); render();
@@ -3675,11 +3758,11 @@ function abrirConta(id, padrao = {}) {
     aoMudar(at); at();
     const bx = $('#btnExcluir');
     if (bx) bx.onclick = async () => {
-      const usado = DB.valor('SELECT (SELECT COUNT(*) FROM parcelas WHERE conta_id=?)+(SELECT COUNT(*) FROM pagamentos_fatura WHERE conta_id=?)', [id, id]);
+      const usado = DB.valor('SELECT (SELECT COUNT(*) FROM parcelas WHERE conta_id=? AND pendente=0)+(SELECT COUNT(*) FROM pagamentos_fatura WHERE conta_id=?)', [id, id]);
       if (usado) return arquivar('contas', id);
-      if (!confirm('Excluir esta conta?')) return;
-      await DB.transacao(() => usado ? DB.exec('UPDATE contas SET ativo=0 WHERE id=?', [id]) : DB.exec('DELETE FROM contas WHERE id=?', [id]));
-      fecharJanela(); aviso(usado ? 'Conta arquivada.' : 'Conta excluída.'); render();
+      if (!confirm('Excluir esta conta? Os fixos dela param e o que estava “a confirmar” some.')) return;
+      await DB.transacao(() => excluirContaBD(id));
+      fecharJanela(); aviso('Conta excluída.'); render();
     };
   }, async f => {
     const nome = f.nome.value.trim();
@@ -3820,6 +3903,7 @@ function blocoConfirmar() {
   </section>`;
 }
 function gerarAssinaturas() {
+  DB.todos('SELECT DISTINCT l.assinatura_id id FROM lancamentos l LEFT JOIN assinaturas a ON a.id=l.assinatura_id WHERE l.pendente=1 AND l.assinatura_id IS NOT NULL AND (a.id IS NULL OR a.ativo=0)').forEach(x => removerPendentesFixo(x.id));   // sobras de fixos parados
   const as = DB.todos('SELECT * FROM assinaturas WHERE ativo=1');
   const mesAtual = ym(HOJE); let n = 0;
   for (const a of as) {
@@ -3985,8 +4069,8 @@ function abrirEmpresa(id, padrao = {}) {
     aoMudar(at); at();
     const bx = $('#btnExcluir');
     if (bx) bx.onclick = async () => {
-      if (!confirm(`Excluir “${e.nome}”? O salário e os benefícios dela param de ser lançados (o que já foi lançado continua).`)) return;
-      await DB.transacao(() => { DB.exec('UPDATE assinaturas SET ativo=0, empresa_id=NULL WHERE empresa_id=?', [id]); DB.exec('UPDATE planos_saude SET empresa_id=NULL WHERE empresa_id=?', [id]); DB.exec('DELETE FROM empresas WHERE id=?', [id]); });
+      if (!confirm(`Excluir “${e.nome}”? O salário e os benefícios dela param de ser lançados e o que estava “a confirmar” some. O que você já confirmou continua.`)) return;
+      await DB.transacao(() => excluirEmpresaBD(id));
       fecharJanela(); aviso('Empresa excluída.'); render();
     };
   }, async f => {
@@ -4043,7 +4127,7 @@ function abrirEmpresa(id, padrao = {}) {
         if (b.aid) { upsert(b.aid, d); manter.add(b.aid); }
         else { d.inicio = ym(HOJE); upsert(null, d); manter.add(DB.valor('SELECT MAX(id) FROM assinaturas')); }
       });
-      DB.todos("SELECT id FROM assinaturas WHERE empresa_id=? AND forma='beneficio' AND ativo=1", [eid]).forEach(x => { if (!manter.has(x.id)) DB.exec('UPDATE assinaturas SET ativo=0 WHERE id=?', [x.id]); });
+      DB.todos("SELECT id FROM assinaturas WHERE empresa_id=? AND forma='beneficio' AND ativo=1", [eid]).forEach(x => { if (!manter.has(x.id)) { removerPendentesFixo(x.id); DB.exec('UPDATE assinaturas SET ativo=0 WHERE id=?', [x.id]); } });
       gerarAssinaturas();
     });
     aviso(id ? 'Empresa salva.' : 'Empresa cadastrada. Salário e benefícios já entram sozinhos todo mês.');
@@ -4221,7 +4305,7 @@ function abrirSalario(id, padrao = {}) {
     const bx = $('#btnExcluir');
     if (bx) bx.onclick = async () => {
       if (!confirm('Excluir este item? Os valores já lançados continuam nos lançamentos e recebimentos.')) return;
-      await DB.transacao(() => { DB.exec('DELETE FROM assinatura_meses WHERE assinatura_id=?', [id]); DB.exec('UPDATE lancamentos SET assinatura_id=NULL WHERE assinatura_id=?', [id]); DB.exec('UPDATE recebimentos SET assinatura_id=NULL WHERE assinatura_id=?', [id]); DB.exec('DELETE FROM assinaturas WHERE id=?', [id]); });
+      await DB.transacao(() => { removerPendentesFixo(id); DB.exec('DELETE FROM assinatura_meses WHERE assinatura_id=?', [id]); DB.exec('UPDATE lancamentos SET assinatura_id=NULL WHERE assinatura_id=?', [id]); DB.exec('UPDATE recebimentos SET assinatura_id=NULL WHERE assinatura_id=?', [id]); DB.exec('DELETE FROM assinaturas WHERE id=?', [id]); });
       fecharJanela(); aviso('Excluído.'); render();
     };
   }, async f => {
@@ -4421,7 +4505,7 @@ function abrirAssinatura(id, padrao = {}) {
     const bx = $('#btnExcluir');
     if (bx) bx.onclick = async () => {
       if (!confirm('Excluir este gasto fixo? As cobranças já lançadas continuam nos lançamentos.')) return;
-      await DB.transacao(() => { DB.exec('DELETE FROM assinatura_meses WHERE assinatura_id=?', [id]); DB.exec('UPDATE lancamentos SET assinatura_id=NULL WHERE assinatura_id=?', [id]); DB.exec('DELETE FROM assinaturas WHERE id=?', [id]); });
+      await DB.transacao(() => { removerPendentesFixo(id); DB.exec('DELETE FROM assinatura_meses WHERE assinatura_id=?', [id]); DB.exec('UPDATE lancamentos SET assinatura_id=NULL WHERE assinatura_id=?', [id]); DB.exec('DELETE FROM assinaturas WHERE id=?', [id]); });
       fecharJanela(); aviso('Gasto fixo excluído.'); render();
     };
   }, async f => {
@@ -5581,7 +5665,7 @@ async function arquivar(t, id) {
   if (!confirm(`Arquivar ${c.fem ? 'a' : 'o'} ${c.rot} “${x.nome}”?\n\nSome das listas, mas o histórico fica guardado. Dá para reativar em Arquivados.${notas.length ? '\n\n' + notas.join('\n') : ''}`)) return;
   await DB.transacao(() => {
     DB.exec(`UPDATE ${t} SET ativo=0 WHERE id=?`, [id]);
-    if (c.fixo) DB.exec(`UPDATE assinaturas SET ativo=0, arquivo_ref=? WHERE ${c.fixo}=? AND ativo=1`, [`${t}:${id}`, id]);
+    if (c.fixo) { DB.todos(`SELECT id FROM assinaturas WHERE ${c.fixo}=? AND ativo=1`, [id]).forEach(a => removerPendentesFixo(a.id)); DB.exec(`UPDATE assinaturas SET ativo=0, arquivo_ref=? WHERE ${c.fixo}=? AND ativo=1`, [`${t}:${id}`, id]); }
   });
   if (t === 'cartoes' && V.cartao === id) { V.cartao = null; V.fatura = null; }
   if (t === 'bens' && V.bem === id) V.bem = null;
@@ -5873,7 +5957,7 @@ async function excluirDefinitivo(ref) {
   if (['empresas', 'pessoas', 'categorias'].includes(t)) {
     if (!confirm(`Excluir “${nome}” de vez? ${t === 'categorias' ? 'Os lançamentos dela vão para “Outros”.' : 'Os lançamentos continuam com o nome.'} Essa ação não pode ser desfeita.`)) return;
     await DB.transacao(() => {
-      if (t === 'empresas') DB.exec('UPDATE assinaturas SET empresa_id=NULL, ativo=0, arquivo_ref=NULL WHERE empresa_id=?', [id]);
+      if (t === 'empresas') { excluirEmpresaBD(id); return; }
       if (t === 'categorias') { const o = catId('Outros'); ['parcelas', 'lancamentos', 'assinaturas'].forEach(x => DB.exec(`UPDATE ${x} SET categoria_id=? WHERE categoria_id=?`, [o, id])); }
       DB.exec(`DELETE FROM ${t} WHERE id=?`, [id]);
     });
@@ -5884,11 +5968,13 @@ async function excluirDefinitivo(ref) {
   if (!confirm(`Excluir “${nome}” de vez?${n ? ` Os ${n} lançamento(s) ligados a ele também serão apagados.` : ''} Essa ação não pode ser desfeita.`)) return;
   await DB.transacao(() => {
     if (t === 'bens') { DB.exec('UPDATE lancamentos SET bem_id=NULL WHERE bem_id=?', [id]); DB.exec('UPDATE assinaturas SET bem_id=NULL WHERE bem_id=?', [id]); DB.exec('DELETE FROM lembretes_bem WHERE bem_id=?', [id]); DB.exec('DELETE FROM km_registros WHERE bem_id=?', [id]); }
+    else if (t === 'contas') { excluirContaBD(id); return; }
     else {
-      DB.todos(`SELECT id FROM lancamentos WHERE ${coluna}=?`, [id]).forEach(x => excluirLancamentoBD(x.id));
+      DB.todos(`SELECT id FROM lancamentos WHERE ${coluna}=?`, [id]).forEach(x => { DB.exec('DELETE FROM recebimentos WHERE lancamento_id=?', [x.id]); excluirLancamentoBD(x.id); });
+      DB.todos('SELECT id FROM assinaturas WHERE cartao_id=?', [id]).forEach(a => removerPendentesFixo(a.id)); DB.exec('UPDATE assinaturas SET ativo=0, cartao_id=NULL WHERE cartao_id=?', [id]);
       DB.exec(`DELETE FROM parcelas WHERE ${coluna}=?`, [id]);
       if (t === 'cartoes') { DB.exec('DELETE FROM pagamentos_fatura WHERE cartao_id=?', [id]); DB.todos('SELECT id FROM renegociacoes WHERE cartao_id=?', [id]).forEach(r => { DB.exec('DELETE FROM parcelas WHERE renegociacao_id=?', [r.id]); DB.exec('DELETE FROM renegociacoes WHERE id=?', [r.id]); }); DB.exec('UPDATE assinaturas SET ativo=0 WHERE cartao_id=?', [id]); }
-      if (t === 'contas') { DB.exec('UPDATE pagamentos_fatura SET conta_id=NULL WHERE conta_id=?', [id]); DB.exec('UPDATE assinaturas SET ativo=0 WHERE conta_id=?', [id]); DB.exec('UPDATE recebimentos SET conta_id=NULL WHERE conta_id=?', [id]); }
+      if (t === 'contas') { DB.exec('UPDATE pagamentos_fatura SET conta_id=NULL WHERE conta_id=?', [id]); DB.todos('SELECT id FROM assinaturas WHERE conta_id=?', [id]).forEach(a => removerPendentesFixo(a.id)); DB.exec('UPDATE assinaturas SET ativo=0 WHERE conta_id=?', [id]); DB.exec('UPDATE recebimentos SET conta_id=NULL WHERE conta_id=?', [id]); }
     }
     DB.exec(`DELETE FROM ${t} WHERE id=?`, [id]);
   });
@@ -6076,20 +6162,22 @@ function abrirImportacao(destinoInicial, faturaInicial) {
     aoMudar(async e => {
       const t = e && e.target; if (!t) return;
       if (t.id === 'impArq' && e.type === 'change' && t.files[0]) await carregarArquivoImp(t.files[0]);
-      else if (t.id === 'impDest') { $('#impAuto').classList.add('d-none'); IMP.dest = t.value; IMP.fat = null; if (!IMP.convManual) IMP.conv = null; IMP.marc = null; renderImp(); }
+      else if (t.id === 'impDest') { $('#impAuto').classList.add('d-none'); IMP.dest = t.value; IMP.fat = null; if (!IMP.convManual) IMP.conv = null; IMP.marc = null; IMP.vincMan = {}; renderImp(); }
       else if (t.dataset.map) { IMP.map[t.dataset.map] = t.value === '' ? null : Number(t.value); IMP.marc = null; renderImp(); }
       else if (t.id === 'impConv') { IMP.conv = t.value; IMP.convManual = true; IMP.marc = null; renderImp(); }
       else if (t.id === 'impFat') { IMP.fat = t.value; IMP.marc = null; renderImp(); }
       else if (t.id === 'impFut') { IMP.futuras = t.checked; renderImpPrevia(); }
       else if (t.id === 'impTodos') { IMP.marc = IMP.marc.map((m, i) => IMP.linhasCalc[i].valida && !IMP.linhasCalc[i].dup ? t.checked : false); renderImpPrevia(); }
       else if (t.dataset.lin != null) { IMP.marc[Number(t.dataset.lin)] = t.checked; atualizarBotaoImp(); }
+      else if (t.dataset.vchk != null || t.dataset.vsel != null) { const i = Number(t.dataset.vchk ?? t.dataset.vsel); IMP.vincMan = IMP.vincMan || {}; const sel = document.querySelector(`[data-vsel="${i}"]`), chk = document.querySelector(`[data-vchk="${i}"]`);
+        if (t.dataset.vsel != null) chk.checked = true; IMP.vincMan[i] = chk.checked ? Number(sel.value) : 0; IMP.marc[i] = true; renderImp(); }
       else if (t.dataset.catlin != null && e.type === 'change') { IMP.catMan = IMP.catMan || {}; IMP.catMan[Number(t.dataset.catlin)] = Number(t.value); IMP.linhasCalc[Number(t.dataset.catlin)].cat = Number(t.value); renderImpPrevia(); }
     });
   }, salvarImportacao, true);
 }
 async function carregarArquivoImp(file) {
   const txt = await lerTextoArquivo(file);
-  IMP.nome = file.name; IMP.marc = null; IMP.fat = null; IMP.catMan = {};
+  IMP.nome = file.name; IMP.marc = null; IMP.fat = null; IMP.catMan = {}; IMP.vincMan = {};
   { const ma = String(file.name).match(/(20\d{2})/); IMP.anoRef = ma ? +ma[1] : null; }
   if (/\.(xlsx?|pdf|ods)$/i.test(file.name)) { $('#erro').textContent = 'Este aplicativo lê arquivos CSV e OFX. No aplicativo ou site do banco, escolha exportar o extrato/fatura em CSV ou OFX (às vezes aparece como "Money", "Quicken" ou "Excel CSV").'; return; }
   $('#erro').textContent = '';
@@ -6154,8 +6242,8 @@ function calcularImp() {
     const ref = datas.pop() || brutas.map(b => b.data).filter(Boolean).sort().pop() || HOJE;
     IMP.fat = faturaDaCompra(c, ref);
   }
-  const vistos = new Map(), usados = new Set(), usadosMao = new Set(), usadosSal = new Set();
-  IMP.linhasCalc = brutas.map(b => {
+  const vistos = new Map(), usados = new Set(), usadosVinc = new Set();
+  IMP.linhasCalc = brutas.map((b, idx) => {
     const r = { ...b, valida: !!b.data && isFinite(b.valor) && b.valor !== 0 && !!String(b.desc).trim(), avisos: [] };
     if (r.valida && RE_SALDO.test(normTxt(b.desc))) { r.valida = false; r.avisos.push('linha de saldo/total do extrato (não é lançamento)'); return r; }
     if (!r.valida) { r.avisos.push('linha ignorada (sem data, descrição ou valor)'); return r; }
@@ -6186,26 +6274,32 @@ function calcularImp() {
     }
     if (!dup && !ehCartao && r.tipo === 'R') {
       // renda fixa já confirmada à mão com o mesmo valor, perto da data: já está no aplicativo
-      const conf = DB.todos("SELECT id FROM lancamentos WHERE tipo='R' AND pendente=0 AND assinatura_id IS NOT NULL AND conta_id=? AND abs(valor-?)<0.005 AND data BETWEEN ? AND ? AND (chave_importacao IS NULL OR chave_importacao=?)", [id, r.abs, addDias(b.data, -5), addDias(b.data, 5), r.chave]).find(x => !usadosSal.has(x.id));
-      if (conf) { dup = true; usadosSal.add(conf.id); }
-      else {
-        // depósito do salário / renda fixa "a confirmar": o valor pode variar (ex.: previsto 3.000, caiu 2.900)
-        const ehSal = /salar|folha|pagto|pagamento de sal|proventos|vencimentos|credito sal|cred sal|remunera|holerite/.test(normTxt(b.desc));
-        const pend = DB.todos("SELECT l.id, l.descricao, l.valor, l.data, l.conta_id, c.tipo ctipo FROM lancamentos l LEFT JOIN contas c ON c.id=l.conta_id WHERE l.tipo='R' AND l.pendente=1 AND l.assinatura_id IS NOT NULL AND l.data BETWEEN ? AND ?", [addDias(b.data, -12), addDias(b.data, 12)])
-          .filter(x => !usadosSal.has(x.id) && x.ctipo !== 'Benefício' && (x.conta_id === id || x.conta_id == null || ehSal))
-          .map(x => ({ ...x, dif: Math.abs(x.valor - r.abs) / x.valor, mesmaConta: x.conta_id === id }))
-          .filter(x => x.dif <= (ehSal ? 0.5 : 0.25))
-          .sort((a, z) => (z.mesmaConta - a.mesmaConta) || (a.dif - z.dif));
-        if (pend[0]) { const x = pend[0]; usadosSal.add(x.id); r.salario = { lid: x.id, desc: x.descricao, prev: x.valor }; r.cat = DB.valor('SELECT categoria_id FROM lancamentos WHERE id=?', [x.id]) || r.cat; }
-      }
+      const conf = DB.todos("SELECT id FROM lancamentos WHERE tipo='R' AND pendente=0 AND assinatura_id IS NOT NULL AND conta_id=? AND abs(valor-?)<0.005 AND data BETWEEN ? AND ? AND chave_importacao IS NULL", [id, r.abs, addDias(b.data, -5), addDias(b.data, 5)]).find(x => !usadosVinc.has(x.id));
+      if (conf) { dup = true; usadosVinc.add(conf.id); }
     }
     r.dup = dup; if (dup) r.avisos.push('já existe no aplicativo');
-    // lançado à mão com outro nome: não bloqueia, mas fica desmarcado para você conferir
-    if (!dup && !r.salario) { const x = cand.find(x => !usados.has(x.id) && !usadosMao.has(x.id) && x.imp == null); if (x) { r.parecido = `${x.descricao} · ${rotData(x.data).slice(0, 5)}`; usadosMao.add(x.id); r.avisos.push('parecido com um lançamento já feito'); } }
+    // VINCULAR: em vez de criar um lançamento novo, liga a linha do banco a um que você já tinha (lançado à mão, salário/fixo a confirmar…)
+    if (!dup) {
+      const dias = x => Math.round(Math.abs(Date.parse(x.data) - Date.parse(b.data)) / 864e5);
+      const dica = /salar|folha|pagto|proventos|vencimentos|cred sal|remunera|holerite|dep(osito)? ?(em )?dinh|deposito|\batm\b/.test(normTxt(b.desc));
+      const lista = (ehCartao
+        ? DB.todos("SELECT p.id pid, l.id, l.descricao, p.valor, p.data, l.pendente, l.assinatura_id, NULL ctipo FROM parcelas p JOIN lancamentos l ON l.id=p.lancamento_id WHERE p.origem='cartao' AND p.cartao_id=? AND p.tipo=? AND p.fatura BETWEEN ? AND ? AND l.importacao_id IS NULL AND l.chave_importacao IS NULL", [id, r.tipo, addM(r.fatura, -1), addM(r.fatura, 1)])
+        : DB.todos("SELECT NULL pid, l.id, l.descricao, l.valor, l.data, l.pendente, l.assinatura_id, c.tipo ctipo FROM lancamentos l LEFT JOIN contas c ON c.id=l.conta_id WHERE l.tipo=? AND l.cartao_id IS NULL AND l.importacao_id IS NULL AND l.chave_importacao IS NULL AND l.data BETWEEN ? AND ? AND (l.conta_id=? OR l.conta_id IS NULL OR c.tipo='Carteira' OR l.pendente=1) AND (c.tipo IS NULL OR c.tipo<>'Benefício')", [r.tipo, addDias(b.data, -15), addDias(b.data, 15), id]))
+        .map(x => ({ ...x, dif: Math.abs(x.valor - r.abs) / Math.max(x.valor, 0.01), dd: dias(x), nome: parecida(x) }))
+        .filter(x => x.dif <= (r.tipo === 'R' ? 0.5 : 0.35) && !usadosVinc.has(x.pid || x.id))
+        .map(x => ({ ...x, auto: (x.pendente && (dica ? x.dif <= 0.5 : x.dif <= 0.1)) || (x.dif < 0.005 && (x.dd <= 5 || x.nome)) || (dica && x.ctipo === 'Carteira' && x.dif <= 0.25) }))
+        .sort((p1, p2) => (p2.auto - p1.auto) || (p1.dif - p2.dif) || (p1.dd - p2.dd)).slice(0, 8);
+      if (lista.length) {
+        r.cands = lista;
+        const man = IMP.vincMan && IMP.vincMan[idx];
+        const esc1 = man === undefined ? lista.find(x => x.auto) : man ? lista.find(x => (x.pid || x.id) === man) : null;
+        if (esc1) { usadosVinc.add(esc1.pid || esc1.id); r.vinc = esc1; r.cat = DB.valor('SELECT categoria_id FROM lancamentos WHERE id=?', [esc1.id]) || r.cat; }
+      }
+    }
     if (!dup && occ > 1) r.avisos.push('repetida no arquivo');
     return r;
   });
-  if (!IMP.marc) IMP.marc = IMP.linhasCalc.map(r => r.valida && !r.dup && !r.pagamento && !r.parecido);
+  if (!IMP.marc) IMP.marc = IMP.linhasCalc.map(r => r.valida && !r.dup && !r.pagamento);
   IMP.catMan = IMP.catMan || {}; IMP.linhasCalc.forEach((r, i) => { if (IMP.catMan[i]) r.cat = IMP.catMan[i]; });
   return { ehCartao, id, c };
 }
@@ -6309,21 +6403,21 @@ function renderImpPrevia() {
   const nDup = L.filter(r => r.dup).length, nIgn = L.filter(r => !r.valida).length;
   $('#impPrev').innerHTML = !L.length ? '<p class="mini vazio-p">Nenhuma linha encontrada no arquivo.</p>' : `
   <div class="imp-resumo" id="impResumo">
-    <div><small>Selecionados</small><b>${sel.length} <span>de ${validas.length}</span></b></div>
+    <div><small>Selecionados${L.some(r => r.vinc) ? ` · <i class="bi bi-link-45deg"></i>${L.filter(r => r.vinc).length} vinculado(s)` : ''}</small><b>${sel.length} <span>de ${validas.length}</span></b></div>
     <div class="neg-c"><small>Gastos</small><b>${dinheiro(sai)}</b></div>
     <div class="pos-c"><small>Entradas</small><b>${dinheiro(ent)}</b></div>
-    ${nDup || nIgn || L.some(r => r.parecido) ? `<div class="av-c"><small>Fora</small><b>${nDup ? nDup + ' já no aplicativo' : ''}${L.some(r => r.parecido) ? (nDup ? ' · ' : '') + L.filter(r => r.parecido).length + ' para conferir' : ''}${nDup && nIgn ? ' · ' : ''}${nIgn ? nIgn + ' inválida(s)' : ''}</b></div>` : ''}
+    ${nDup || nIgn ? `<div class="av-c"><small>Fora</small><b>${nDup ? nDup + ' já no aplicativo' : ''}${nDup && nIgn ? ' · ' : ''}${nIgn ? nIgn + ' inválida(s)' : ''}</b></div>` : ''}
   </div>
   <div class="imp-tudo-ja d-none" id="impTudoJa"><i class="bi bi-check2-circle"></i><div><b>Tudo deste arquivo já está no app.</b><div class="mini">Todos os lançamentos deste arquivo já foram importados antes. Nada será duplicado.</div></div></div>
   <div class="imp-tabela"><table class="table align-middle mb-0">
     <thead><tr><th style="width:36px"><input class="form-check-input" type="checkbox" id="impTodos" ${validas.some(r => !r.dup) && validas.filter(r => !r.dup).every((r) => IMP.marc[L.indexOf(r)]) ? 'checked' : ''} aria-label="Marcar todas"></th><th>Data</th><th>Descrição</th><th>Categoria</th><th class="text-end">Valor</th></tr></thead>
-    <tbody>${L.map((r, i) => { const cn = r.valida ? nomeCat(r.cat) : ''; return `<tr class="${r.valida ? '' : 'imp-inval'} ${r.dup ? 'imp-dup' : ''} ${r.parecido ? 'imp-parecido' : ''}">
+    <tbody>${L.map((r, i) => { const cn = r.valida ? nomeCat(r.cat) : ''; return `<tr class="${r.valida ? '' : 'imp-inval'} ${r.dup ? 'imp-dup' : ''} ${r.vinc ? 'imp-vinculada' : ''}">
       <td>${r.dup ? '<i class="bi bi-lock-fill imp-cadeado" title="Já está no aplicativo: não será importado de novo"></i>' : `<input class="form-check-input" type="checkbox" data-lin="${i}" ${IMP.marc[i] ? 'checked' : ''} ${r.valida ? '' : 'disabled'}>`}</td>
       <td class="text-nowrap imp-data">${r.data ? rotData(r.data).slice(0, 5) + '<small>/' + r.data.slice(2, 4) + '</small>' : '—'}</td>
-      <td class="imp-desc"><span>${esc(r.desc)}</span>${r.parc ? ` <span class="imp-parc">${r.parc.x}/${r.parc.y}</span>` : ''}${r.salario ? ` <span class="imp-tag imp-tag-sal" title="Em vez de criar uma receita nova, confirma o recebimento que estava a confirmar, com o valor do extrato"><i class="bi bi-cash-coin"></i> confirma ${esc(r.salario.desc)} (previsto ${dinheiro(r.salario.prev)}${Math.abs(r.salario.prev - r.abs) >= 0.005 ? ', caiu ' + dinheiro(r.abs) : ''})</span>` : ''}${r.ajuste ? ` <span class="imp-tag imp-tag-aj" title="O banco arredondou diferente: o valor da parcela será corrigido"><i class="bi bi-pencil"></i> corrigir ${dinheiro(r.ajuste.de)} → ${dinheiro(r.ajuste.para)}</span>` : r.dup ? ' <span class="imp-tag imp-tag-dup"><i class="bi bi-check2-all"></i> já importado</span>' : r.parecido ? ` <span class="imp-tag imp-tag-par" title="Confira: marque só se for outro gasto"><i class="bi bi-exclamation-triangle"></i> parecido com: ${esc(r.parecido)}</span>` : r.avisos.includes('repetida no arquivo') ? ' <span class="imp-tag imp-tag-rep"><i class="bi bi-files"></i> repete no arquivo</span>' : ''}<div class="imp-cat-m">${cn ? `<button type="button" class="imp-cat" style="--cc:${corCategoria(cn)}" data-catpick="${i}" title="Trocar categoria"><i class="bi ${iconeCategoria(cn)}"></i><span>${esc(cn)}</span><i class="bi bi-chevron-down imp-cat-seta"></i></button>` : ''}</div>${r.avisos.filter(a => !/já existe no aplicativo|repetida no arquivo|parecido com/.test(a)).length ? `<div class="imp-aviso"><i class="bi ${r.dup ? 'bi-files' : r.pagamento ? 'bi-credit-card' : 'bi-exclamation-triangle'}"></i> ${esc(r.avisos.filter(a => !/já existe no aplicativo|repetida no arquivo|parecido com/.test(a)).join(' · '))}</div>` : ''}</td>
+      <td class="imp-desc"><span>${esc(r.desc)}</span>${r.parc ? ` <span class="imp-parc">${r.parc.x}/${r.parc.y}</span>` : ''}${r.ajuste ? ` <span class="imp-tag imp-tag-aj" title="O banco arredondou diferente: o valor da parcela será corrigido"><i class="bi bi-pencil"></i> corrigir ${dinheiro(r.ajuste.de)} → ${dinheiro(r.ajuste.para)}</span>` : r.dup ? ' <span class="imp-tag imp-tag-dup"><i class="bi bi-check2-all"></i> já importado</span>' : r.avisos.includes('repetida no arquivo') ? ' <span class="imp-tag imp-tag-rep"><i class="bi bi-files"></i> repete no arquivo</span>' : ''}<div class="imp-cat-m">${cn ? `<button type="button" class="imp-cat" style="--cc:${corCategoria(cn)}" data-catpick="${i}" title="Trocar categoria"><i class="bi ${iconeCategoria(cn)}"></i><span>${esc(cn)}</span><i class="bi bi-chevron-down imp-cat-seta"></i></button>` : ''}</div>${r.avisos.filter(a => !/já existe no aplicativo|repetida no arquivo|parecido com/.test(a)).length ? `<div class="imp-aviso"><i class="bi ${r.dup ? 'bi-files' : r.pagamento ? 'bi-credit-card' : 'bi-exclamation-triangle'}"></i> ${esc(r.avisos.filter(a => !/já existe no aplicativo|repetida no arquivo|parecido com/.test(a)).join(' · '))}</div>` : ''}</td>
       <td class="imp-col-cat">${cn ? `<button type="button" class="imp-cat" style="--cc:${corCategoria(cn)}" data-catpick="${i}" title="Trocar categoria"><i class="bi ${iconeCategoria(cn)}"></i><span>${esc(cn)}</span><i class="bi bi-chevron-down imp-cat-seta"></i></button>` : ''}</td>
-      <td class="valor text-end ${r.tipo === 'R' ? 'pos' : ''}">${r.valida ? (r.tipo === 'R' ? '+ ' : '− ') + dinheiro(r.abs) : esc(String(r.valor))}</td></tr>`; }).join('')}</tbody></table></div>
-  <p class="mini mt-2 mb-0"><i class="bi bi-lightbulb me-1"></i>A categoria é sugerida pela descrição: toque nela para trocar antes de importar. O que já está no aplicativo fica <b>bloqueado</b> <i class="bi bi-lock-fill"></i> e não entra de novo; o que for parecido com algo lançado à mão fica desmarcado para você conferir.</p>`;
+      <td class="valor text-end ${r.tipo === 'R' ? 'pos' : ''}">${r.valida ? (r.tipo === 'R' ? '+ ' : '− ') + dinheiro(r.abs) : esc(String(r.valor))}</td></tr>${r.cands && !r.dup ? `<tr class="imp-vinc-tr ${r.vinc ? 'imp-vinculada' : ''}"><td></td><td colspan="4"><div class="imp-vinc ${r.vinc ? 'on' : ''}"><label class="imp-vinc-chk"><input class="form-check-input" type="checkbox" data-vchk="${i}" ${r.vinc ? 'checked' : ''}><i class="bi bi-link-45deg"></i> ${r.vinc ? 'Vinculado a' : 'Vincular a'}</label><select class="form-select form-select-sm" data-vsel="${i}">${r.cands.map(x => `<option value="${x.pid || x.id}" ${r.vinc && (r.vinc.pid || r.vinc.id) === (x.pid || x.id) ? 'selected' : ''}>${(() => { const cel = window.innerWidth < 576, n = cel ? 18 : 28; return esc(x.descricao.length > n ? x.descricao.slice(0, n - 1) + '…' : x.descricao) + (cel ? '' : ' · ' + rotData(x.data).slice(0, 5)) + ' · ' + dinheiro(x.valor).replace(/\s/g, ' ') + (x.pendente ? ' ⏳' : ''); })()}</option>`).join('')}</select></div></td></tr>` : ''}`; }).join('')}</tbody></table></div>
+  <p class="mini mt-2 mb-0"><i class="bi bi-lightbulb me-1"></i>A categoria é sugerida pela descrição: toque nela para trocar antes de importar. O que já está no aplicativo fica <b>bloqueado</b> <i class="bi bi-lock-fill"></i>. Se a linha for algo que você já tinha lançado (à mão, salário, fixo), marque <b>Vincular a</b> e escolha qual: ele é atualizado com o valor e a data do banco, sem duplicar.</p>`;
   atualizarBotaoImp();
 }
 function atualizarBotaoImp() {
@@ -6350,7 +6444,11 @@ async function salvarImportacao() {
   await DB.transacao(() => {
     const iid = DB.exec('INSERT INTO importacoes(arquivo,destino,qtd) VALUES (?,?,?)', [IMP.nome, destNome, sel.length]);
     for (const r of sel) {
-      if (r.salario) { confirmarLancBD(r.salario.lid, { valor: r.abs, data: r.data, conta_id: id }); DB.exec('UPDATE lancamentos SET chave_importacao=? WHERE id=?', [r.chave, r.salario.lid]); continue; }
+      if (r.vinc) {   // liga ao lançamento que já existia: o valor e a data passam a ser os do banco
+        if (r.vinc.pid) { DB.exec('UPDATE parcelas SET valor=?, data=? WHERE id=?', [r.abs, r.data, r.vinc.pid]); const l = DB.um('SELECT parcelas, valor FROM lancamentos WHERE id=?', [r.vinc.id]); DB.exec('UPDATE lancamentos SET chave_importacao=?, pendente=0' + (l && l.parcelas <= 1 ? ', valor=?, data=?' : '') + ' WHERE id=?', l && l.parcelas <= 1 ? [r.chave, r.abs, r.data, r.vinc.id] : [r.chave, r.vinc.id]); DB.exec('UPDATE parcelas SET pendente=0 WHERE lancamento_id=?', [r.vinc.id]); }
+        else { confirmarLancBD(r.vinc.id, { valor: r.abs, data: r.data, conta_id: id }); DB.exec('UPDATE lancamentos SET chave_importacao=? WHERE id=?', [r.chave, r.vinc.id]); }
+        continue;
+      }
       const desc = String(r.desc).trim().slice(0, 120);
       const n = r.parc ? r.parc.y : 1;
       const forma = ehCartao ? (r.parc ? 'credito_parcelado' : 'credito') : /pix/i.test(desc) ? 'pix' : /boleto|transf|ted|doc\b/i.test(desc) ? 'transferencia' : 'debito';

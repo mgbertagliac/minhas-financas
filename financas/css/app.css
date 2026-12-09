@@ -1139,3 +1139,34 @@ tr.imp-parecido td{background:#fffaf0}
 .imp-tag-sal{background:#d3f9d8;color:#2b8a3e;white-space:normal}
 .imp-map{padding-left:.55rem;padding-right:1.6rem;background-position:right .4rem center;font-size:.85rem}
 @media (max-width:400px){.imp-map{font-size:.78rem;padding-left:.45rem;padding-right:1.35rem;background-position:right .3rem center;background-size:10px}}
+
+/* importação: vincular a um lançamento que já existe */
+.imp-vinc{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;margin-top:.35rem;padding:.3rem .45rem;border-radius:10px;background:var(--mf-seg-bg,#f1f4f9);border:1px dashed var(--mf-bt-borda,#d6dde8);max-width:520px}
+.imp-vinc.on{background:#e7f5ff;border:1px solid #74c0fc}
+.imp-vinc-chk{display:inline-flex;align-items:center;gap:.3rem;font-size:.78rem;font-weight:700;margin:0;white-space:nowrap;cursor:pointer;color:#1971c2}
+.imp-vinc-chk .form-check-input{margin:0}
+.imp-vinc .form-select{flex:1 1 180px;min-width:0;font-size:.78rem;padding-top:.2rem;padding-bottom:.2rem;min-height:30px}
+tr.imp-vinculada td{background:#f3f9ff}
+.imp-vinc .form-select{flex:1 1 100%;font-size:.76rem;padding-left:.45rem;padding-right:1.5rem;background-position:right .35rem center}
+tr.imp-vinc-tr td{border-top:0;padding-top:0}
+tr.imp-vinc-tr .imp-vinc{margin-top:0;max-width:none}
+@media (min-width:576px){tr.imp-vinc-tr .imp-vinc{max-width:560px}}
+
+/* avisos não cobrem os botões das janelas */
+body.modal-open #avisos{top:0;bottom:auto!important}
+#avisos{pointer-events:none}#avisos .toast{pointer-events:auto}
+@media (max-width:575.98px){tr.imp-vinc-tr .imp-vinc{position:sticky;left:4px;width:calc(100vw - 80px);max-width:calc(100vw - 80px)}}
+@media (max-width:575.98px){
+  .imp-tabela table{table-layout:fixed;width:100%}
+  .imp-tabela thead th:nth-child(1),.imp-tabela tbody tr:not(.imp-vinc-tr) td:nth-child(1){width:34px;padding-left:8px;padding-right:2px}
+  .imp-tabela thead th:nth-child(2),.imp-tabela tbody tr:not(.imp-vinc-tr) td:nth-child(2){width:50px;padding-left:2px;padding-right:2px}
+  .imp-tabela thead th:nth-child(5),.imp-tabela tbody tr:not(.imp-vinc-tr) td:nth-child(5){width:96px;padding-left:2px}
+  .imp-tabela .imp-data small{display:none}
+  .imp-tabela td.valor{font-size:.86rem;white-space:nowrap}
+  .imp-desc{word-break:break-word;font-size:.9rem}
+  tr.imp-vinc-tr .imp-vinc{position:static;width:auto;max-width:none}
+}
+@media (max-width:575.98px){
+  .imp-tabela table{table-layout:auto;width:100%!important;min-width:0!important}
+  .imp-desc{word-break:normal;overflow-wrap:anywhere;width:auto}
+}
