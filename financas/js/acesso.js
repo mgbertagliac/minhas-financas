@@ -269,12 +269,12 @@ function blocoAcessoAjustes() {
 }
 function modalSenha(titulo, campos, ok) {
   abrirJanela(titulo, `<div class="row g-3">${campos.map(([n, r, auto]) => `<div class="col-12"><label class="form-label">${r}</label><div class="input-group"><span class="input-group-text"><i class="bi bi-lock"></i></span><input type="password" class="form-control" name="${n}" autocomplete="${auto || 'current-password'}" required></div></div>`).join('')}</div><div class="text-danger small mt-2" id="erro"></div>`,
-    botoesPadrao('Confirmar'), f => setTimeout(() => f.querySelector('input')?.focus(), 300), async f => { const e = await ok(f); if (e) { $('#erro').textContent = e; return false; } });
+    botoesPadrao('Confirmar'), f => setTimeout(() => f.querySelector('input')?.focus(), 300), async f => { const e = await ok(f); if (e && e.manter) return false; if (e) { $('#erro').textContent = e; return false; } });
 }
 function mostrarCodigoModal(cod) {
-  abrirJanela('Código de recuperação', `<p class="mini">Guarde este código: é a única forma de recuperar o acesso se esquecer a senha.</p><div class="ac-codigo claro">${esc(cod)}</div>`,
-    `<button type="button" class="btn btn-outline-secondary" id="btnCopCod"><i class="bi bi-clipboard"></i> Copiar</button><button type="button" class="btn btn-warning fw-semibold" data-bs-dismiss="modal">Já guardei</button>`,
-    () => { $('#btnCopCod').onclick = () => navigator.clipboard?.writeText(cod).then(() => aviso('Código copiado.')); });
+  abrirJanela('Novo código de recuperação', `<p class="mini">Guarde este código: é a única forma de recuperar o acesso se esquecer a senha. <b>O código anterior deixou de valer.</b></p><div class="ac-codigo claro">${esc(cod)}</div>`,
+    `<button type="button" class="btn btn-outline-secondary" id="btnCopCod"><i class="bi bi-clipboard"></i> Copiar</button><button type="button" class="btn btn-outline-secondary" id="btnBaixCod"><i class="bi bi-download"></i> Baixar</button><button type="button" class="btn btn-warning fw-semibold" data-bs-dismiss="modal">Já guardei</button>`,
+    () => { $('#btnCopCod').onclick = () => acaoAcesso('copiar', cod); $('#btnBaixCod').onclick = () => acaoAcesso('baixar', cod); });
 }
 Object.assign(ACOES, {
   usuario: () => { const a = lerAcesso(), on = a.ativo && a.senha;
@@ -294,7 +294,7 @@ Object.assign(ACOES, {
   }),
   novoCodigoRec: () => modalSenha('Novo código de recuperação', [['atual', 'Confirme sua senha']], async f => {
     const a = lerAcesso(); if (!(await confere(f.atual.value, a.senha))) return 'Senha incorreta.';
-    const cod = codigoRecuperacao(); a.rec = await novoHash(normCodigo(cod)); await gravarAcesso(a); setTimeout(() => mostrarCodigoModal(cod), 50);
+    const cod = codigoRecuperacao(); a.rec = await novoHash(normCodigo(cod)); await gravarAcesso(a); mostrarCodigoModal(cod); return { manter: true }; // troca o conteúdo da janela pelo código (não fecha)
   }),
   desativarSenha: () => modalSenha('Desativar senha', [['atual', 'Confirme sua senha']], async f => {
     const a = lerAcesso(); if (!(await confere(f.atual.value, a.senha))) return 'Senha incorreta.';

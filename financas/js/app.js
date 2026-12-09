@@ -4264,7 +4264,7 @@ const aoMudar = fn => { aoMudarAtual = fn; };
 const botoesPadrao = t => `<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button><button type="submit" class="btn btn-warning fw-semibold">${t}</button>`;
 // ícone do cabeçalho de cada janela, pelo assunto do título
 // ícone e cor do cabeçalho de cada janela, pelo assunto do título
-const ICONES_JANELA = [[/apagar todos/i, 'bi-exclamation-octagon', '#e03131'], [/recebimento/i, 'bi-cash-stack', '#2f9e44'], [/ipva|licenciamento/i, 'bi-receipt', '#e8590c'], [/lançamento|gasto|abastec/i, 'bi-receipt-cutoff', '#4c8bf5'], [/fatura|pagamento|pagar/i, 'bi-check2-circle', '#2f9e44'], [/renegoc|rotativo/i, 'bi-arrow-repeat', '#e03131'],
+const ICONES_JANELA = [[/apagar todos/i, 'bi-exclamation-octagon', '#e03131'], [/código de recupera|senha|acesso e seg|biometria/i, 'bi-shield-lock', '#f08c00'], [/foto de perfil|seu nome|^conta/i, 'bi-person-circle', '#2366c4'], [/google drive|frase do backup/i, 'bi-google', '#1a73e8'], [/recebimento/i, 'bi-cash-stack', '#2f9e44'], [/ipva|licenciamento/i, 'bi-receipt', '#e8590c'], [/lançamento|gasto|abastec/i, 'bi-receipt-cutoff', '#4c8bf5'], [/fatura|pagamento|pagar/i, 'bi-check2-circle', '#2f9e44'], [/renegoc|rotativo/i, 'bi-arrow-repeat', '#e03131'],
   [/cartão|bandeira/i, 'bi-credit-card-2-front', '#7048e8'], [/conta|banco/i, 'bi-bank', '#1c7ed6'], [/empresa/i, 'bi-buildings', '#2f9e44'], [/plano|atendimento|saúde/i, 'bi-heart-pulse', '#e64980'], [/salário|renda|recebimento|vale/i, 'bi-cash-stack', '#2f9e44'], [/fixo|assinatura/i, 'bi-calendar2-check', '#0ca678'],
   [/veículo|moto|carro/i, 'bi-car-front', '#f08c00'], [/imóvel|bem/i, 'bi-house-door', '#a5682a'], [/lembrete|manuten/i, 'bi-tools', '#495057'], [/km/i, 'bi-speedometer2', '#f08c00'], [/reembolso|receber/i, 'bi-arrow-return-left', '#0c8599'],
   [/pessoa|titular/i, 'bi-person', '#d6336c'], [/categoria/i, 'bi-tags', '#ae3ec9'], [/notifica|aviso/i, 'bi-bell', '#f59f00'], [/importa/i, 'bi-file-earmark-arrow-up', '#1098ad'], [/mais opções/i, 'bi-grid-3x3-gap', '#4c8bf5'], [/calendário/i, 'bi-calendar3', '#e8590c']];
@@ -4275,7 +4275,7 @@ function abrirJanela(titulo, corpo, rodape, aoMontar, aoSalvar, grande) {
   $('#janelaSub').textContent = sub.join(' – ');
   const [, ic, cor] = ICONES_JANELA.find(([re]) => re.test(titulo)) || [0, 'bi-pencil-square', '#4c8bf5'];
   $('#janelaIc').innerHTML = `<i class="bi ${ic}"></i>`;
-  const modo = /^(nov[oa]|cadastr|adicionar|importar)/i.test(tit) ? 'novo' : /^editar/i.test(tit) ? 'editar' : '';
+  const modo = /código de recupera/i.test(tit) ? '' : /^(nov[oa]|cadastr|adicionar|importar)/i.test(tit) ? 'novo' : /^editar/i.test(tit) ? 'editar' : '';
   const ct = $('#janelaForm'); ct.style.setProperty('--jc', cor); ct.dataset.modo = modo;
   $('#janelaModo').textContent = modo === 'novo' ? 'Novo cadastro' : modo === 'editar' ? 'Editando' : '';
   $('#janelaModo').className = 'janela-modo ' + modo;
