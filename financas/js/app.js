@@ -575,6 +575,8 @@ function excluirLancamentoBD(lid) {
   DB.exec('DELETE FROM itens_servico WHERE lancamento_id=?', [lid]);
   DB.exec("DELETE FROM reembolsos WHERE lancamento_id=? AND status='pendente'", [lid]);
   DB.exec("UPDATE reembolsos SET lancamento_id=NULL WHERE lancamento_id=?", [lid]);
+  DB.exec("UPDATE reembolsos SET receita_id=NULL, status='pendente', data_recebido=NULL WHERE receita_id=?", [lid]);   // a receita do reembolso sumiu: volta a ficar a receber
+  DB.exec('UPDATE recebimentos SET lancamento_id=NULL WHERE lancamento_id=?', [lid]);   // holerite ligado a ele (sem isso o banco recusa apagar)
   DB.exec('DELETE FROM lancamentos WHERE id=?', [lid]);
 }
 
@@ -2282,7 +2284,8 @@ function abrirRecebimento(id, tipoPadrao) {
     const bx = $('#btnExcluir');
     if (bx) bx.onclick = async () => {
       if (!confirm('Excluir este recebimento? A entrada na conta também será removida.')) return;
-      await DB.transacao(() => { if (r.lancamento_id) excluirLancamentoBD(r.lancamento_id); DB.exec('DELETE FROM recebimentos WHERE id=?', [r.id]); });
+      try { await DB.transacao(() => { DB.exec('DELETE FROM recebimentos WHERE id=?', [r.id]); if (r.lancamento_id) excluirLancamentoBD(r.lancamento_id); }); }
+      catch (e) { return aviso('Não foi possível excluir: ' + e.message); }
       fecharJanela(); aviso('Recebimento excluído.'); render();
     };
   }, async f => {
@@ -4184,7 +4187,7 @@ function calcularImp() {
 function renderImp() {
   if (!IMP.tipo) return;
   const { ehCartao, c } = calcularImp();
-  const opcCol = k => `<select class="form-select form-select-sm" data-map="${k}"><option value="">—</option>${IMP.cab.map((h, i) => `<option value="${i}" ${IMP.map[k] === i ? 'selected' : ''}>${esc(nomeColuna(h, i))}</option>`).join('')}</select>`;
+  const opcCol = k => `<select class="form-select form-select-sm imp-map" data-map="${k}"><option value="">—</option>${IMP.cab.map((h, i) => `<option value="${i}" ${IMP.map[k] === i ? 'selected' : ''}>${esc(nomeColuna(h, i))}</option>`).join('')}</select>`;
   const fats = ehCartao ? Array.from({ length: 10 }, (_, i) => addM(IMP.fat, i - 6)) : [];
   const colOk = IMP.tipo === 'ofx' || (IMP.map.data != null && (IMP.map.valor != null || IMP.map.credito != null || IMP.map.debito != null) && IMP.map.desc != null);
   $('#impConf').innerHTML = `
@@ -4193,10 +4196,10 @@ function renderImp() {
       <span class="status ${colOk ? 'st-paga' : 'st-vencida'} ms-auto"><i class="bi ${colOk ? 'bi-check-circle' : 'bi-exclamation-circle'}"></i> ${colOk ? 'colunas reconhecidas' : 'confira as colunas'}</span></div>
     ${IMP.tipo === 'csv' ? `<details class="imp-cols" ${colOk ? '' : 'open'}><summary><i class="bi bi-layout-three-columns"></i> Colunas do arquivo <small>${colOk ? 'detectadas automaticamente · ajustar' : 'escolha quais colunas usar'}</small><i class="bi bi-chevron-down seta"></i></summary>
     <div class="row g-2 pt-2">
-      <div class="col-6 col-md-2"><label class="form-label small mb-1">Data</label>${opcCol('data')}</div>
-      <div class="col-6 col-md-3"><label class="form-label small mb-1">Descrição</label>${opcCol('desc')}</div>
-      <div class="col-6 col-md-2"><label class="form-label small mb-1">Valor</label>${opcCol('valor')}</div>
-      <div class="col-6 col-md-2"><label class="form-label small mb-1">Parcela</label>${opcCol('parcela')}</div>
+      <div class="col-6 col-lg-3"><label class="form-label small mb-1">Data</label>${opcCol('data')}</div>
+      <div class="col-6 col-lg-3"><label class="form-label small mb-1">Descrição</label>${opcCol('desc')}</div>
+      <div class="col-6 col-lg-3"><label class="form-label small mb-1">Valor</label>${opcCol('valor')}</div>
+      <div class="col-6 col-lg-3"><label class="form-label small mb-1">Parcela</label>${opcCol('parcela')}</div>
       <div class="col-6 col-md-3"><label class="form-label small mb-1">Categoria do banco</label>${opcCol('categoria')}</div>
       <div class="col-6 col-md-3"><label class="form-label small mb-1">Crédito (se separado)</label>${opcCol('credito')}</div>
       <div class="col-6 col-md-3"><label class="form-label small mb-1">Débito (se separado)</label>${opcCol('debito')}</div>
@@ -4204,8 +4207,8 @@ function renderImp() {
     </div></details>` : ''}
     <div class="row g-2">
       <div class="col-md-6"><label class="form-label small mb-1">Valores positivos no arquivo são</label><select class="form-select form-select-sm" id="impConv">
-        <option value="pos_despesa" ${IMP.conv === 'pos_despesa' ? 'selected' : ''}>Gastos (fatura de cartão)</option>
-        <option value="neg_despesa" ${IMP.conv === 'neg_despesa' ? 'selected' : ''}>Entradas; negativos são gastos (extrato)</option></select></div>
+        <option value="pos_despesa" ${IMP.conv === 'pos_despesa' ? 'selected' : ''}>Gastos (fatura)</option>
+        <option value="neg_despesa" ${IMP.conv === 'neg_despesa' ? 'selected' : ''}>Entradas (extrato)</option></select></div>
       ${ehCartao ? `<div class="col-md-6"><label class="form-label small mb-1">Lançar na fatura de</label><select class="form-select form-select-sm" id="impFat">${fats.map(k => `<option value="${k}" ${k === IMP.fat ? 'selected' : ''}>${rotMes(k)} — vence ${rotData(vencimento(c, k))}</option>`).join('')}</select></div>
       <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" id="impFut" ${IMP.futuras ? 'checked' : ''}><label class="form-check-label small" for="impFut">Criar as parcelas futuras das compras parceladas (ex.: “Parcela 2/10” gera as parcelas 3 a 10 nas próximas faturas). Ao importar as próximas faturas, essas parcelas são reconhecidas como já existentes.</label></div></div>` : ''}
     </div>
@@ -4787,5 +4790,5 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && docum
   navigator.serviceWorker.register('sw.js').catch(err => console.warn('Service worker não registrado:', err));
 }
 // o módulo de acesso (js/acesso.js) usa estas peças do aplicativo
-window.MF = { ACOES, esc, aviso, abrirJanela, fecharJanela, botoesPadrao, cfg, setCfg, V, render, titular, $, HOJE, rotData, baixar };
+window.MF = { ACOES, excluirLancamentoBD, esc, aviso, abrirJanela, fecharJanela, botoesPadrao, cfg, setCfg, V, render, titular, $, HOJE, rotData, baixar };
 })();

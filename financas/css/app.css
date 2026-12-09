@@ -1137,3 +1137,5 @@ tr.imp-parecido td{background:#fffaf0}
 .parc-ed>span{font-size:.78rem;font-weight:600;color:var(--bs-secondary-color);white-space:nowrap}
 .imp-tag-aj{background:#fff3bf;color:#a15c00}
 .imp-tag-sal{background:#d3f9d8;color:#2b8a3e;white-space:normal}
+.imp-map{padding-left:.55rem;padding-right:1.6rem;background-position:right .4rem center;font-size:.85rem}
+@media (max-width:400px){.imp-map{font-size:.78rem;padding-left:.45rem;padding-right:1.35rem;background-position:right .3rem center;background-size:10px}}
