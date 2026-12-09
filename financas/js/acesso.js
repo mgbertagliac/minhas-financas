@@ -80,7 +80,17 @@ const bioSuportada = async () => {
   } catch (e) { return false; }
 };
 const motivoSemBio = () => location.protocol === 'file:' ? 'Para usar digital, rosto ou chave de acesso, abra o aplicativo instalado pelo endereço https (versão PWA). Aberto direto do arquivo, o navegador bloqueia esse recurso por segurança.' : 'Este aparelho ou navegador não oferece digital, rosto ou chave de acesso.';
-async function ativarBiometria() {
+// a chave da biometria é deste aparelho: fica no navegador, não no banco (cópias, restauração e sincronização não mexem nela)
+function lerBio() {
+  try {
+    const x = JSON.parse(localStorage.getItem('mf.bio') || 'null'); if (x) return x;
+    const a = lerAcesso(); if (a.bio && !localStorage.getItem('mf.bio.mig')) { localStorage.setItem('mf.bio', JSON.stringify(a.bio)); localStorage.setItem('mf.bio.mig', '1'); return a.bio; }
+  } catch (e) { /* sem armazenamento */ }
+  return null;
+}
+function gravarBio(x) { try { if (x) localStorage.setItem('mf.bio', JSON.stringify(x)); else localStorage.removeItem('mf.bio'); localStorage.setItem('mf.bio.mig', '1'); } catch (e) { /* sem armazenamento */ } }
+async function ativarBiometria() { gravarBio(await criarCredencial()); const a = lerAcesso(); if (a.bio) { a.bio = null; await gravarAcesso(a); } }
+async function criarCredencial() {
   const a = lerAcesso();
   const cred = await navigator.credentials.create({ publicKey: {
     challenge: aleatorio(32), rp: { name: 'Minhas Finanças' },
@@ -88,8 +98,7 @@ async function ativarBiometria() {
     pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
     authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'preferred' }, timeout: 60000, attestation: 'none' } });
   const r = cred.response, pk = r.getPublicKey ? r.getPublicKey() : null, alg = r.getPublicKeyAlgorithm ? r.getPublicKeyAlgorithm() : -7;
-  a.bio = { id: b64e(cred.rawId), pk: pk ? b64e(pk) : null, alg };
-  await gravarAcesso(a);
+  return { id: b64e(cred.rawId), pk: pk ? b64e(pk) : null, alg };
 }
 function derParaRaw(der) { // assinatura ES256 vem em DER; o WebCrypto quer r||s
   let i = 2; if (der[1] & 0x80) i += der[1] & 0x7f;
@@ -97,22 +106,22 @@ function derParaRaw(der) { // assinatura ES256 vem em DER; o WebCrypto quer r||s
   const rr = ler(), ss = ler(), out = new Uint8Array(64); out.set(rr); out.set(ss, 32); return out;
 }
 async function entrarBiometria() {
-  const a = lerAcesso(); if (!a.bio) return false;
+  const bio = lerBio(); if (!bio) return false;
   const desafio = aleatorio(32);
-  const ass = await navigator.credentials.get({ publicKey: { challenge: desafio, allowCredentials: [{ type: 'public-key', id: b64d(a.bio.id) }], userVerification: 'required', timeout: 60000 } });
+  const ass = await navigator.credentials.get({ publicKey: { challenge: desafio, allowCredentials: [{ type: 'public-key', id: b64d(bio.id) }], userVerification: 'required', timeout: 60000 } });
   const r = ass.response, cd = JSON.parse(new TextDecoder().decode(r.clientDataJSON));
   const desafioVolta = cd.challenge.replace(/-/g, '+').replace(/_/g, '/');
   if (cd.type !== 'webauthn.get' || b64e(desafio).replace(/=+$/, '') !== desafioVolta.replace(/=+$/, '')) return false;
   const flags = new Uint8Array(r.authenticatorData)[32];
   if (!(flags & 0x04)) return false;                       // usuário verificado (digital/rosto/PIN do aparelho)
-  if (!a.bio.pk || !temSubtle()) return true;               // sem chave pública guardada: confia na verificação do aparelho
+  if (!bio.pk || !temSubtle()) return true;               // sem chave pública guardada: confia na verificação do aparelho
   const hashCd = new Uint8Array(await crypto.subtle.digest('SHA-256', r.clientDataJSON));
   const dados = new Uint8Array([...new Uint8Array(r.authenticatorData), ...hashCd]);
-  if (a.bio.alg === -257) {
-    const k = await crypto.subtle.importKey('spki', b64d(a.bio.pk), { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+  if (bio.alg === -257) {
+    const k = await crypto.subtle.importKey('spki', b64d(bio.pk), { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
     return crypto.subtle.verify('RSASSA-PKCS1-v1_5', k, r.signature, dados);
   }
-  const k = await crypto.subtle.importKey('spki', b64d(a.bio.pk), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+  const k = await crypto.subtle.importKey('spki', b64d(bio.pk), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
   return crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, k, derParaRaw(new Uint8Array(r.signature)), dados);
 }
 
@@ -166,14 +175,27 @@ function telaAcesso(modo, msg = '') {
     const box = el.querySelector('#acBio'); if (!box) return;
     const icones = '<span class="ac-bio-ics"><i class="bi bi-fingerprint"></i><i class="bi bi-person-bounding-box"></i><i class="bi bi-key"></i></span>';
     const erroEl = () => el.querySelector('#acErro');
-    if (ok && a.bio) {
-      box.innerHTML = `<div class="ac-ou"><span>ou</span></div><button type="button" class="ac-btn bio" id="acBioBtn">${icones} Entrar com biometria</button>`;
-      const tentar = async silencioso => { try { if (await entrarBiometria()) { FALHAS = 0; telaAcesso('pronto'); aposEntrar(); } else if (!silencioso) erroEl().textContent = 'Não foi possível confirmar. Use a senha.'; } catch (e) { if (!silencioso) erroEl().textContent = 'Biometria cancelada ou indisponível.'; } };
+    const oferecerAtivar = (txt) => {
+      box.innerHTML = `<div class="ac-ou"><span>ou</span></div><button type="button" class="ac-btn bio sec-bio" id="acBioBtn">${icones} ${txt || 'Ativar biometria neste aparelho'}</button><div class="ac-bio-dica" id="acBioDica"></div>`;
+      el.querySelector('#acBioBtn').onclick = async () => {
+        const campo = el.querySelector('[name=senha]'), dica = el.querySelector('#acBioDica');
+        if (!campo.value) { dica.innerHTML = '<i class="bi bi-arrow-up-circle"></i> Digite sua senha acima e toque aqui de novo para ativar.'; campo.focus(); campo.closest('.ac-campo')?.classList.add('pisca'); setTimeout(() => campo.closest('.ac-campo')?.classList.remove('pisca'), 1200); return; }
+        dica.textContent = '';
+        let cred = null;
+        try { cred = await criarCredencial(); } catch (e) { dica.textContent = 'Biometria cancelada ou indisponível neste aparelho.'; return; }   // pede a digital logo no toque (o navegador exige)
+        if (!(await confere(campo.value, lerAcesso().senha))) { erroEl().textContent = 'Senha incorreta: a biometria não foi ativada.'; campo.value = ''; campo.focus(); return; }
+        gravarBio(cred); FALHAS = 0; aviso('Biometria ativada! Da próxima vez entre com a digital, o rosto ou a chave de acesso.'); telaAcesso('pronto'); aposEntrar();
+      };
+    };
+    if (ok && lerBio()) {
+      box.innerHTML = `<div class="ac-ou"><span>ou</span></div><button type="button" class="ac-btn bio" id="acBioBtn">${icones} Entrar com biometria</button><div class="ac-bio-dica" id="acBioDica"></div>`;
+      const tentar = async silencioso => { try { if (await entrarBiometria()) { FALHAS = 0; telaAcesso('pronto'); aposEntrar(); } else if (!silencioso) erroEl().textContent = 'Não foi possível confirmar. Use a senha.'; }
+        catch (e) { if (silencioso) return; if (e && (e.name === 'NotAllowedError' || e.name === 'AbortError')) erroEl().textContent = 'Biometria cancelada. Toque de novo ou use a senha.';
+          else { gravarBio(null); oferecerAtivar('Ativar a biometria de novo'); el.querySelector('#acBioDica').textContent = 'A biometria deste aparelho não foi encontrada. Digite a senha e ative de novo.'; } } };
       el.querySelector('#acBioBtn').onclick = () => tentar(false);
       setTimeout(() => tentar(true), 500); // já oferece a digital/rosto; se o navegador exigir um toque, fica o botão
     } else if (ok) {
-      box.innerHTML = `<div class="ac-ou"><span>ou</span></div><button type="button" class="ac-btn bio sec-bio" id="acBioBtn">${icones} Ativar biometria</button>`;
-      el.querySelector('#acBioBtn').onclick = () => { ATIVAR_BIO_APOS = true; el.querySelector('#acBioBtn').innerHTML = `${icones} Digite a senha para ativar`; el.querySelector('#acBioBtn').disabled = true; el.querySelector('[name=senha]').focus(); };
+      oferecerAtivar();
     } else {
       box.innerHTML = `<div class="ac-ou"><span>ou</span></div><button type="button" class="ac-btn bio indisp" id="acBioBtn">${icones} Biometria / chave</button><div class="ac-bio-dica" id="acBioDica"></div>`;
       el.querySelector('#acBioBtn').onclick = () => { el.querySelector('#acBioDica').textContent = motivoSemBio(); };
@@ -267,7 +289,7 @@ function blocoAcessoAjustes() {
     <div class="grade-escolha mt-3">
       ${on ? `<button type="button" class="escolha" style="--ac:#2366c4" data-acao="alterarSenha"><span class="ab-ic"><i class="bi bi-key"></i></span><b>Alterar senha</b><small class="mini">pede a senha atual</small></button>
       <button type="button" class="escolha" style="--ac:#f08c00" data-acao="novoCodigoRec"><span class="ab-ic"><i class="bi bi-life-preserver"></i></span><b>Código de recuperação</b><small class="mini">gerar um novo</small></button>
-      <button type="button" class="escolha" style="--ac:#0ca678" data-acao="biometria"><span class="ab-ic"><i class="bi bi-fingerprint"></i></span><b>${a.bio ? 'Remover biometria' : 'Biometria / chave de acesso'}</b><small class="mini">digital, rosto ou PIN do aparelho</small></button>
+      <button type="button" class="escolha" style="--ac:#0ca678" data-acao="biometria"><span class="ab-ic"><i class="bi bi-fingerprint"></i></span><b>${lerBio() ? 'Remover biometria' : 'Biometria / chave de acesso'}</b><small class="mini">digital, rosto ou PIN do aparelho</small></button>
       <button type="button" class="escolha" style="--ac:#e03131" data-acao="desativarSenha"><span class="ab-ic"><i class="bi bi-unlock"></i></span><b>Desativar senha</b><small class="mini">abrir sem pedir senha</small></button>`
       : `<button type="button" class="escolha" style="--ac:#2f9e44" data-acao="criarSenha"><span class="ab-ic"><i class="bi bi-shield-plus"></i></span><b>Criar senha</b><small class="mini">proteger o aplicativo neste aparelho</small></button>`}
     </div>
@@ -307,11 +329,11 @@ Object.assign(ACOES, {
   }),
   desativarSenha: () => modalSenha('Desativar senha', [['atual', 'Confirme sua senha']], async f => {
     const a = lerAcesso(); if (!(await confere(f.atual.value, a.senha))) return 'Senha incorreta.';
-    Object.assign(a, { ativo: false, senha: null, rec: null, bio: null }); await gravarAcesso(a); aviso('Senha desativada: o aplicativo abre direto.'); pintarUsuario();
+    Object.assign(a, { ativo: false, senha: null, rec: null, bio: null }); await gravarAcesso(a); gravarBio(null); aviso('Senha desativada: o aplicativo abre direto.'); pintarUsuario();
   }),
   biometria: async () => {
     const a = lerAcesso();
-    if (a.bio) { if (!confirm('Remover a entrada por biometria/chave de acesso?')) return; a.bio = null; await gravarAcesso(a); aviso('Biometria removida.'); return render(); }
+    if (lerBio()) { if (!confirm('Remover a entrada por biometria/chave de acesso deste aparelho?')) return; gravarBio(null); if (a.bio) { a.bio = null; await gravarAcesso(a); } aviso('Biometria removida deste aparelho.'); return render(); }
     if (!(await bioSuportada())) return abrirJanela('Biometria / chave de acesso', `<div class="vazio-bonito"><i class="bi bi-fingerprint"></i><div>${esc(motivoSemBio())}</div></div><p class="mini mt-3 mb-0">Funciona com digital ou reconhecimento facial no Android e no iPhone (Face ID / Touch ID), e com Windows Hello, conforme o aparelho.</p>`, '<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Entendi</button>');
     try { await ativarBiometria(); aviso('Biometria ativada. Na próxima entrada é só usar a digital ou o rosto.'); render(); } catch (e) { aviso('Não foi possível ativar: ' + (e.message || 'cancelado')); }
   },

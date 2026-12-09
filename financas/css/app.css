@@ -1100,3 +1100,14 @@ tr.imp-parecido td{background:#fffaf0}
 .ben-rem{display:flex;justify-content:flex-end}
 .ben-rem .btn{width:auto;min-height:34px;border-radius:10px}
 @container (min-width:430px){.ben-rem .btn{width:44px;height:44px}.ben-rem-txt{display:none}}
+
+/* KPI: o rótulo quebra linha em vez de passar por baixo do ícone */
+.kpi-ic > span:first-child{display:block;padding-right:30px;line-height:1.25;min-height:1.25em}
+.ben-card .form-select{padding-left:.7rem;padding-right:1.9rem;background-position:right .55rem center;text-overflow:ellipsis}
+.ben-card .form-control{padding-left:.7rem;padding-right:.7rem}
+@container (max-width:300px){.ben-grade{grid-template-columns:1fr;grid-template-areas:"op" "uso" "val" "dia" "rem"}}
+
+/* tela de entrar: destaque do campo ao ativar biometria */
+.ac-campo.pisca{animation:acPisca .4s ease-in-out 3}
+@keyframes acPisca{50%{box-shadow:0 0 0 4px rgba(142,205,242,.55)}}
+.ac-bio-dica:empty{display:none}

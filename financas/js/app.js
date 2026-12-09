@@ -2048,7 +2048,7 @@ function telaAssinaturas() {
     <div class="col-6 col-md-3"><div class="kpi"><span>Renda fixa líquida/mês</span><b class="pos">${dinheiro(renda)}</b></div></div>
     <div class="col-6 col-md-3"><div class="kpi"><span>Gastos fixos/mês</span><b class="neg">${dinheiro(fixos)}</b></div></div>
     <div class="col-6 col-md-3"><div class="kpi"><span>Reembolsos a receber/mês</span><b>${dinheiro(reemb)}</b></div></div>
-    <div class="col-6 col-md-3"><div class="kpi"><span>Sobra (renda − fixos + reembolsos)</span><b class="${renda - fixos + reemb < 0 ? 'neg' : ''}">${dinheiro(renda - fixos + reemb)}</b></div></div>
+    <div class="col-6 col-md-3"><div class="kpi" title="Renda − gastos fixos + reembolsos"><span>Sobra por mês</span><b class="${renda - fixos + reemb < 0 ? 'neg' : ''}">${dinheiro(renda - fixos + reemb)}</b></div></div>
   </div>
 
   ${blocoEmpresas()}
