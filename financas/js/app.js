@@ -1495,24 +1495,29 @@ function renegociarFatura() {
 
 function rotativoFatura() {
   const c = cartao(V.cartao), f = infoFatura(c, V.fatura), prox = addM(f.k, 1);
+  const opc = [1, 2, 3, 4, 5, 6].map(n => addM(f.k, n));
   const corpo = `<p>Fatura de <b>${rotMesLongo(f.k)}</b> · saldo não pago: <b>${dinheiro(f.resta)}</b></p>
-  <p class="mini">O saldo vai para a fatura seguinte (${rotMes(prox)}) acrescido dos juros do rotativo. Pela regra do Banco Central, o rotativo só pode ser usado por 30 dias; depois o banco precisa oferecer parcelamento.</p>
   <div class="row g-3">
-    <div class="col-6"><label class="form-label">Juros do rotativo % a.m.</label>${campoM('pct', 'juros', 14)}</div>
-    <div class="col-6"><label class="form-label">IOF/encargos R$</label>${campoM('dinheiro', 'encargos', 0)}</div>
-  </div><div class="previa mt-3" id="previa"></div>`;
-  const calc = fm => r2(f.resta * (1 + num(fm.juros.value) / 100) + num(fm.encargos.value));
+    <div class="col-12 col-sm-6"><label class="form-label">Entra na fatura de</label><select class="form-select" name="destino">${opc.map((k, i) => `<option value="${k}" ${i === 0 ? 'selected' : ''}>${rotMesLongo(k)}${i === 0 ? ' (a seguinte)' : ''} · vence ${rotData(vencimento(c, k))}</option>`).join('')}</select></div>
+    <div class="col-6 col-sm-3"><label class="form-label">Juros % a.m.</label>${campoM('pct', 'juros', 14)}</div>
+    <div class="col-6 col-sm-3"><label class="form-label">IOF/encargos R$</label>${campoM('dinheiro', 'encargos', 0)}</div>
+  </div>
+  <p class="mini mt-2 mb-0" id="rotAviso"></p><div class="previa mt-3" id="previa"></div>`;
+  const meses = fm => Math.max(1, opc.indexOf(fm.destino.value) + 1);
+  const calc = fm => r2(f.resta * Math.pow(1 + num(fm.juros.value) / 100, meses(fm)) + num(fm.encargos.value));   // juros de cada mês que o saldo fica parado
   abrirJanela('Saldo para o rotativo', corpo, botoesPadrao('Confirmar'), fm => {
-    const at = () => { const v = calc(fm); $('#previa').innerHTML = `Entrará na fatura de <b>${rotMes(prox)}</b>: <b>${dinheiro(v)}</b> (juros/encargos <span class="neg">${dinheiro(v - f.resta)}</span>)`; };
+    const at = () => { const v = calc(fm), n = meses(fm);
+      $('#previa').innerHTML = `Entrará na fatura de <b>${rotMesLongo(fm.destino.value)}</b>: <b>${dinheiro(v)}</b> (juros/encargos <span class="neg">${dinheiro(v - f.resta)}</span>${n > 1 ? ` · ${n} meses de juros` : ''})`;
+      $('#rotAviso').innerHTML = n > 1 ? '<i class="bi bi-exclamation-triangle text-warning"></i> Pela regra do Banco Central o rotativo vale só até a fatura seguinte; depois o banco precisa oferecer parcelamento. Confira com o seu banco.' : 'O saldo vai para a fatura escolhida com os juros do rotativo. Pela regra do Banco Central, o rotativo só pode ser usado por 30 dias; depois o banco precisa oferecer parcelamento.'; };
     aoMudar(at); at();
   }, async fm => {
-    const v = calc(fm);
+    const v = calc(fm), dest = fm.destino.value;
     await DB.transacao(() => {
-      const rid = DB.exec(`INSERT INTO renegociacoes(tipo,cartao_id,fatura,saldo,entrada,encargos,parcelas,juros_mes,valor_parcela,destino,primeira,data) VALUES ('rotativo',?,?,?,0,?,1,?,?,'cartao',?,?)`, [c.id, f.k, f.resta, r2(num(fm.encargos.value)), num(fm.juros.value), v, prox, HOJE]);
+      const rid = DB.exec(`INSERT INTO renegociacoes(tipo,cartao_id,fatura,saldo,entrada,encargos,parcelas,juros_mes,valor_parcela,destino,primeira,data) VALUES ('rotativo',?,?,?,0,?,1,?,?,'cartao',?,?)`, [c.id, f.k, f.resta, r2(num(fm.encargos.value)), num(fm.juros.value), v, dest, HOJE]);
       DB.exec('INSERT INTO pagamentos_fatura(cartao_id,fatura,valor,data,tipo,renegociacao_id) VALUES (?,?,?,?,?,?)', [c.id, f.k, f.resta, HOJE, 'rotativo', rid]);
-      DB.exec('INSERT INTO parcelas(renegociacao_id,tipo,descricao,numero,total_parcelas,valor,categoria_id,origem,cartao_id,fatura,data) VALUES (?,?,?,?,?,?,?,?,?,?,?)', [rid, 'D', `Rotativo da fatura ${rotMes(f.k)}`, 1, 1, v, catId('Juros e encargos'), 'cartao', c.id, prox, HOJE]);
+      DB.exec('INSERT INTO parcelas(renegociacao_id,tipo,descricao,numero,total_parcelas,valor,categoria_id,origem,cartao_id,fatura,data) VALUES (?,?,?,?,?,?,?,?,?,?,?)', [rid, 'D', `Rotativo da fatura ${rotMes(f.k)}`, 1, 1, v, catId('Juros e encargos'), 'cartao', c.id, dest, HOJE]);
     });
-    aviso('Saldo enviado ao rotativo.');
+    aviso(`Saldo enviado ao rotativo: entra na fatura de ${rotMesLongo(dest)}.`);
   });
 }
 
