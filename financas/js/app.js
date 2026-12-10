@@ -287,7 +287,7 @@ function render() {
   const emMais = !MENU.some(m => m[0] === V.tela && m[4]);
   $('#menuInferior').innerHTML = MENU.filter(m => m[4]).map(([id, , c, ic]) => `<button type="button" class="${V.tela === id ? 'active' : ''}" data-acao="ir" data-id="${id}">${iconeMenu(ic)}${c}</button>`).join('')
     + `<button type="button" class="${emMais ? 'active' : ''}" data-acao="mais"><i class="bi bi-grid-3x3-gap"></i>${emMais ? ROTULO_MAIS[V.tela] || 'Mais' : 'Mais'}</button>`;
-  $('#rotuloMes').textContent = rotMes(V.mes);
+  { const rm = $('#rotuloMes'), fora = V.mes !== ym(HOJE); rm.innerHTML = esc(rotMes(V.mes)) + (fora ? ' <span class="mes-hoje"><i class="bi bi-arrow-counterclockwise"></i> hoje</span>' : ''); rm.classList.toggle('fora-hoje', fora); rm.title = fora ? 'Você está vendo outro mês. Toque para voltar a ' + rotMes(ym(HOJE)) : 'Mês atual'; }
   $('#seletorMes').classList.toggle('d-none', !['painel', 'lancamentos', 'gastos', 'assinaturas', 'receber'].includes(V.tela));
   $('#btnPrivacidade').innerHTML = `<i class="bi ${PRIVADO ? 'bi-eye-slash' : 'bi-eye'}"></i>`;
   $('#btnPrivacidade').title = PRIVADO ? 'Mostrar valores' : 'Esconder valores';
@@ -2161,7 +2161,7 @@ function telaAssinaturas() {
   const renda = r2(ativos(rendas).reduce((s, a) => s + a.valor, 0));
   const fixos = r2(ativos(gastos).reduce((s, a) => s + custoMensal(a).total, 0));
   const reemb = r2(ativos(gastos).reduce((s, a) => s + (a.reemb_pessoa ? (a.reemb_valor > 0 ? a.reemb_valor : custoMensal(a).total) : 0), 0));
-  const ano = V.mes.slice(0, 4);
+  const ano = HOJE.slice(0, 4);   // telas do ano: sempre o ano de hoje
   const recs = DB.todos('SELECT r.*, c.nome conta_nome, (SELECT pendente FROM lancamentos l WHERE l.id=r.lancamento_id) pend FROM recebimentos r LEFT JOIN contas c ON c.id=r.conta_id WHERE substr(r.competencia,1,4)=? ORDER BY r.competencia DESC, r.data DESC, r.id DESC', [ano]);
   const tot = k => r2(recs.reduce((s, r) => s + (r[k] || 0), 0));
   const adiant = r2(recs.filter(r => r.tipo === 'Adiantamento').reduce((s, r) => s + r.liquido, 0));
@@ -2619,7 +2619,7 @@ function telaPatrimonio(grupo = 'veiculos') {
   if (V.bem && bem(V.bem)?.ativo) return telaBem(bem(V.bem));
   V.bem = null;
   const ehVeic = grupo === 'veiculos';
-  const bs = bens().filter(b => ehVeic ? b.tipo === 'veiculo' : b.tipo !== 'veiculo'), ano = V.ano || V.mes.slice(0, 4), R = resumoSaldos();
+  const bs = bens().filter(b => ehVeic ? b.tipo === 'veiculo' : b.tipo !== 'veiculo'), ano = HOJE.slice(0, 4), R = resumoSaldos();   // a lista sempre mostra o ano de hoje
   const valorBens = r2(bs.reduce((s, b) => s + (b.valor_atual || b.valor_compra || 0), 0));
   const gastoAno = r2(bs.reduce((s, b) => s + movimentosDoBem(b.id).filter(m => m.tipo === 'D' && m.data.startsWith(ano)).reduce((a, m) => a + m.total, 0), 0));
   const grupo_ = (tipo, titulo, icone) => {
@@ -2669,7 +2669,7 @@ function telaPatrimonio(grupo = 'veiculos') {
 }
 
 function telaBem(b) {
-  const ano = V.ano || V.mes.slice(0, 4), movs = movimentosDoBem(b.id);
+  const ano = V.ano || HOJE.slice(0, 4), movs = movimentosDoBem(b.id);
   const D = movs.filter(m => m.tipo === 'D'), Rr = movs.filter(m => m.tipo === 'R');
   const dAno = D.filter(m => m.data.startsWith(ano)), rAno = Rr.filter(m => m.data.startsWith(ano));
   const gastoAno = r2(dAno.reduce((s, m) => s + m.total, 0)), recAno = r2(rAno.reduce((s, m) => s + m.total, 0));
@@ -2930,8 +2930,8 @@ function abrirBem(id, tipoNovo) {
    IPVA 2027 (Decreto SP nº 70.960/2026): vence em janeiro no dia do final da placa; à vista em janeiro com 3% de desconto,
    à vista em fevereiro sem desconto, ou parcelado (3 a 5x, de janeiro em diante) no mesmo dia.
    Licenciamento (Detran-SP): vale o mês inteiro do final da placa (motos, carros e camionetes). Confira todo ano. */
-const IPVA_SP_OFICIAL = { 2027: { 1: 11, 2: 12, 3: 13, 4: 14, 5: 15, 6: 18, 7: 19, 8: 20, 9: 21, 0: 22 } }; // calendários oficiais conhecidos
-const IPVA_SP_DIA = IPVA_SP_OFICIAL[2027];
+const IPVA_SP_OFICIAL = {}; // calendário oficial ainda não confirmado: datas estimadas pelo padrão de SP (edite ou importe o oficial quando sair)
+const IPVA_SP_DIA = { 1: 11, 2: 12, 3: 13, 4: 14, 5: 15, 6: 18, 7: 19, 8: 20, 9: 21, 0: 22 };
 /* dia do IPVA em janeiro: oficial quando conhecido; senão, estimado pelo padrão de SP
    (10 dias úteis seguidos a partir da 2ª segunda-feira de janeiro, um por final de placa: 1, 2, … 9, 0) */
 function calendarioIpvaImportado(ano) { try { const t = cfg('ipva_sp_' + ano, null); return t ? JSON.parse(t) : null; } catch (e) { return null; } }
@@ -3105,7 +3105,7 @@ function infoIpvaVeiculo(b) {
   const prevIpva = fp != null ? `${pad(diaIpvaSP(anoI, fp).dia)}/01/${anoI}` : null;
   const prevLic = fp != null ? `${MESES_LONGOS[LIC_SP_MES[fp] - 1]} ${LIC_SP_MES[fp] >= Number(HOJE.slice(5, 7)) ? a1 : a1 + 1}` : null;
   const it = (rot, x, prev) => `<div class="ipva-it ${x ? '' : 'prev'}"><span>${rot}</span>${x ? `<b>${rotData(x.d)}</b><small>${dinheiro(x.v)}${x.p.n > 1 ? ` · ${x.p.idx + 1}/${x.p.n}` : ''}</small>` : prev ? `<b>${prev}</b><small><i class="bi bi-plus-circle"></i> toque para lançar o valor</small>` : '<b class="text-secondary">sem placa</b>'}</div>`;
-  return `<div class="d-flex gap-2 mt-2 clicavel" data-acao="ipvaLic" data-id="${b.id}" title="IPVA e licenciamento">${it('<i class="bi bi-receipt"></i> IPVA', proximoFixo(ipva), prevIpva)}${it('<i class="bi bi-file-earmark-check"></i> Licenciamento', proximoFixo(lic), prevLic)}</div>`;
+  return `<div class="d-flex gap-2 mt-2 clicavel" data-acao="ipvaLic" data-id="${b.id}" title="IPVA e licenciamento">${it('<i class="bi bi-receipt"></i> Próximo IPVA', proximoFixo(ipva), prevIpva)}${it('<i class="bi bi-file-earmark-check"></i> Próximo licenciamento', proximoFixo(lic), prevLic)}</div>`;
 }
 const chipAno = a => `<span class="chip-ano"><i class="bi bi-calendar3"></i>${a}</span>`;
 function blocoIpvaLic(vs) {
@@ -3117,11 +3117,12 @@ function blocoIpvaLic(vs) {
   const licEditado = cfg('lic_sp', null) != null;
   const cab = (titulo, acao) => `<div class="d-flex align-items-center gap-2 mb-3"><h2 class="mb-0 d-flex align-items-center gap-2">${titulo}</h2><button type="button" class="btn btn-sm btn-outline-secondary ms-auto" data-acao="${acao}"><i class="bi bi-pencil"></i>Editar</button></div>`;
   return `<div class="row g-3 mt-1">
-    <div class="col-lg-6"><section class="painel h-100">${cab(`<i class="bi bi-receipt"></i>IPVA ${chipAno(anoI)} ${selo}`, 'editarIpvaAno')}
+    <div class="col-lg-6"><section class="painel h-100">${cab(`<i class="bi bi-receipt"></i>IPVA ${chipAno(anoI)}${anoI > a1 ? ' <span class="status st-aberta">próximo</span>' : ''} ${selo}`, 'editarIpvaAno')}
       <div class="grade-ipva">${FINAIS.map(x => { const { dia, estimado } = diaIpvaSP(anoI, x); return `<div class="cel-ipva ${estimado ? 'est' : ''} ${meusFinais.has(x) ? 'meu' : ''}"><span>Final ${x}</span><b>${pad(dia)}/01</b><small>${SEM_CURTA[new Date(anoI, 0, dia).getDay()]}</small></div>`; }).join('')}</div>
     </section></div>
     <div class="col-lg-6"><section class="painel h-100">${cab(`<i class="bi bi-file-earmark-check"></i>Licenciamento ${chipAno(a1)}${licEditado ? ' <span class="status st-paga">Editado</span>' : ''}`, 'editarLic')}
-      <div class="grade-ipva">${FINAIS.map(x => `<div class="cel-ipva ${meusFinais.has(x) ? 'meu' : ''}"><span>Final ${x}</span><b>${MESES_LONGOS[LIC_SP_MES[x] - 1].slice(0, 3)}</b><small>até ${diasNoMes(a1, LIC_SP_MES[x])}</small></div>`).join('')}</div>
+      <div class="grade-ipva">${FINAIS.map(x => { const m = LIC_SP_MES[x], passou = m < Number(HOJE.slice(5, 7)); return `<div class="cel-ipva ${meusFinais.has(x) ? 'meu' : ''} ${passou ? 'passou' : ''}" title="${passou ? 'Já passou em ' + a1 + ': o próximo é em ' + MESES_LONGOS[m - 1] + ' de ' + (a1 + 1) : 'Até ' + diasNoMes(a1, m) + '/' + pad(m) + '/' + a1}"><span>Final ${x}</span><b>${MESES_LONGOS[m - 1].slice(0, 3)}</b><small>${passou ? '<i class="bi bi-check2"></i> passou' : 'até ' + diasNoMes(a1, m)}</small></div>`; }).join('')}</div>
+      <div class="mini mt-2"><i class="bi bi-info-circle"></i> Os que já passaram em ${a1} voltam no mesmo mês de ${a1 + 1}.</div>
     </section></div></div>`;
 }
 function abrirLicCalendario() {
@@ -3186,7 +3187,7 @@ function reembolsosPendentes() {
   return DB.todos(`SELECT r.*, l.descricao l_desc, l.data l_data, l.para_quem FROM reembolsos r LEFT JOIN lancamentos l ON l.id=r.lancamento_id WHERE r.status='pendente' ORDER BY r.pessoa, COALESCE(l.data, '') DESC, r.id DESC`);
 }
 function telaReceber() {
-  const pend = reembolsosPendentes(), ano = V.mes.slice(0, 4);
+  const pend = reembolsosPendentes(), ano = HOJE.slice(0, 4);
   const receb = DB.todos(`SELECT r.*, l.descricao l_desc, l.data l_data, c.nome conta_nome FROM reembolsos r LEFT JOIN lancamentos l ON l.id=r.lancamento_id LEFT JOIN contas c ON c.id=r.conta_id
     WHERE r.status='recebido' AND substr(r.data_recebido,1,4)=? ORDER BY r.data_recebido DESC, r.id DESC`, [ano]);
   const porPessoa = {}; pend.forEach(r => (porPessoa[r.pessoa] = porPessoa[r.pessoa] || []).push(r));
@@ -3878,7 +3879,7 @@ function abrirAtendimento(id, tipoNovo) {
   });
 }
 function telaSaude() {
-  const ano = V.mes.slice(0, 4), filtro = V.fSaude || 'Todos';
+  const ano = HOJE.slice(0, 4), filtro = V.fSaude || 'Todos';
   const cats = ['Saúde', 'Plano de saúde', 'Plano odontológico', ...Object.values(TIPOS_SAUDE).map(x => x[1])];
   const gastoAno = r2(DB.valor(`SELECT COALESCE(SUM(p.valor),0) FROM parcelas p JOIN categorias c ON c.id=p.categoria_id WHERE p.tipo='D' AND p.pendente=0 AND substr(p.data,1,4)=? AND c.nome IN (${cats.map(() => '?').join(',')})`, [ano, ...cats]));
   const pls = planosSaude(), mensal = r2(pls.reduce((s_, p) => s_ + custoMeuPlano(p), 0));
@@ -4722,8 +4723,8 @@ const ACOES = {
   gPer: v => { V.gPer = v; render(); },
   detalheCategoria: n => detalheCategoria(n),
   editarLancamentoDeModal: id => { fecharJanela(); setTimeout(() => abrirLancamento(Number(id)), 350); },
-  abrirBem: id => { V.bem = Number(id); render(); window.scrollTo(0, 0); },
-  voltarBens: () => { V.bem = null; render(); },
+  abrirBem: id => { V.bem = Number(id); V.ano = null; render(); window.scrollTo(0, 0); },
+  voltarBens: () => { V.bem = null; V.ano = null; render(); },
   novoBem: t => abrirBem(null, t),
   editarBem: id => abrirBem(Number(id)),
   gastoBem: id => abrirLancamento(null, padraoGastoBem(bem(Number(id)))),
@@ -4741,8 +4742,8 @@ const ACOES = {
   editarLembrete: id => abrirLembrete(null, Number(id)),
   fixoBem: id => { const b = bem(Number(id)); abrirAssinatura(null, { bem_id: b.id, descricao: '', categoria_id: catId(b.tipo === 'veiculo' ? 'Impostos e taxas' : b.tipo === 'imovel' ? 'Impostos e taxas' : 'Outros'), tipo_gasto: b.tipo === 'veiculo' ? 'IPVA' : b.tipo === 'imovel' ? 'IPTU' : '', periodo: 'anual', parcelas_ano: 1 }); },
   aluguelRecebido: id => { const b = bem(Number(id)); abrirSalario(null, { descricao: 'Aluguel recebido – ' + b.nome, fonte: '', valor: '', bruto: null, holerite: null, categoria_id: catId('Aluguel recebido'), dia: 10, dia_util: 0, bem_id: b.id }); },
-  anoAnterior: () => { V.ano = String(Number(V.ano || V.mes.slice(0, 4)) - 1); render(); },
-  anoProximo: () => { V.ano = String(Number(V.ano || V.mes.slice(0, 4)) + 1); render(); },
+  anoAnterior: () => { V.ano = String(Number(V.ano || HOJE.slice(0, 4)) - 1); render(); },
+  anoProximo: () => { V.ano = String(Number(V.ano || HOJE.slice(0, 4)) + 1); render(); },
   novoAReceber: () => abrirReembolso(null),
   editarReembolso: id => abrirReembolso(Number(id)),
   receberItem: id => abrirReceber([Number(id)]),
@@ -4764,7 +4765,7 @@ const ACOES = {
   }),
   editarPessoa: id => abrirPessoa(Number(id)),
   bancoRapido: b => abrirConta(null, { banco: b, tipo: b === 'Caixa Tem' ? 'Conta digital' : 'Conta corrente', nome: b }),
-  ir: id => { V.tela = id; V.bem = null; try { localStorage.setItem('mf.tela', id); } catch (e) { /* ignora */ } render(); window.scrollTo(0, 0); },
+  ir: id => { V.tela = id; V.bem = null; V.ano = null; try { localStorage.setItem('mf.tela', id); } catch (e) { /* ignora */ } render(); window.scrollTo(0, 0); },
   mesAnterior: () => { V.mes = addM(V.mes, -1); render(); },
   mesProximo: () => { V.mes = addM(V.mes, 1); render(); },
   mesAtual: () => { V.mes = ym(HOJE); render(); },
