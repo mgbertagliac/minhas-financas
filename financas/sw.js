@@ -1,6 +1,6 @@
 /* Service worker — guarda os arquivos do app para funcionar offline.
    Ao alterar qualquer arquivo do app, aumente a VERSAO para os aparelhos baixarem a nova versão. */
-const VERSAO = 'financas-v3.2-202612101040';
+const VERSAO = 'financas-v3.2-202612101047';
 const ARQUIVOS = [
   './',
   './index.html',

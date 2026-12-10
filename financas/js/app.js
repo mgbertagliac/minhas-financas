@@ -1836,6 +1836,14 @@ function resumoHolerite(bruto, itens) {
 /* lança automaticamente salário, rendas e gastos fixos, do início até o mês atual */
 /* ---------- confirmação: o que foi lançado sozinho só entra no saldo depois de você confirmar ---------- */
 const pendentes = (ate = null) => DB.todos(`SELECT l.*, c.nome conta_nome, c.tipo conta_tipo FROM lancamentos l LEFT JOIN contas c ON c.id=l.conta_id WHERE l.pendente=1 ${ate ? 'AND l.data<=?' : ''} ORDER BY l.data, l.id`, ate ? [ate] : []);
+// o líquido que caiu de verdade manda: a diferença para o bruto vira "outros descontos" (ou, se veio mais, aumenta o bruto)
+function acertarHolerite(rid) {
+  const r = DB.um('SELECT bruto, inss, irrf, outros_desc, liquido FROM recebimentos WHERE id=?', [rid]); if (!r || !(r.liquido > 0)) return;
+  if (Math.abs(r.bruto - r.inss - r.irrf - r.outros_desc - r.liquido) < 0.005) return;
+  const outros = r2(r.bruto - r.inss - r.irrf - r.liquido);
+  if (outros >= 0) DB.exec('UPDATE recebimentos SET outros_desc=? WHERE id=?', [outros, rid]);
+  else DB.exec('UPDATE recebimentos SET bruto=?, outros_desc=0 WHERE id=?', [r2(r.liquido + r.inss + r.irrf), rid]);
+}
 function confirmarLancBD(lid, mud = {}) {   // dentro de uma transação
   const l = DB.um('SELECT * FROM lancamentos WHERE id=?', [lid]); if (!l) return null;
   const d = { ...l, ...mud, pendente: 0 };
@@ -1843,6 +1851,7 @@ function confirmarLancBD(lid, mud = {}) {   // dentro de uma transação
   DB.exec('DELETE FROM parcelas WHERE lancamento_id=?', [lid]);
   gerarParcelas(lid, d);
   DB.exec('UPDATE recebimentos SET liquido=?, data=?, conta_id=? WHERE lancamento_id=?', [d.valor, d.data, d.conta_id, lid]);
+  DB.todos('SELECT id FROM recebimentos WHERE lancamento_id=?', [lid]).forEach(r => acertarHolerite(r.id));
   return d;
 }
 async function confirmarLanc(lid, mud = {}) {
@@ -1894,6 +1903,8 @@ function blocoConfirmar() {
 }
 const refFixo = a => [a.dia, a.dia_util, a.valor, a.conta_id, a.cartao_id, a.forma, a.periodo, a.mes, a.parcelas_ano, a.descricao, a.fonte].join('|');
 function gerarAssinaturas() {
+  DB.exec("UPDATE lancamentos SET forma='transferencia' WHERE forma='dinheiro' AND chave_importacao IS NOT NULL AND conta_id IN (SELECT id FROM contas WHERE tipo<>'Carteira')");
+  DB.todos('SELECT id FROM recebimentos WHERE liquido>0 AND abs(bruto-inss-irrf-outros_desc-liquido)>=0.005').forEach(r => acertarHolerite(r.id));   // holerites que ficaram diferentes do que caiu
   DB.todos('SELECT DISTINCT l.assinatura_id id FROM lancamentos l LEFT JOIN assinaturas a ON a.id=l.assinatura_id WHERE l.pendente=1 AND l.assinatura_id IS NOT NULL AND (a.id IS NULL OR a.ativo=0)').forEach(x => removerPendentesFixo(x.id));   // sobras de fixos parados
   const as = DB.todos('SELECT * FROM assinaturas WHERE ativo=1');
   // fixo alterado (dia do vencimento, valor, conta…): o que ainda está "a confirmar" é refeito com os dados novos
@@ -4452,7 +4463,7 @@ async function salvarImportacao() {
     for (const r of sel) {
       if (r.vinc) {   // liga ao lançamento que já existia: o valor e a data passam a ser os do banco
         if (r.vinc.pid) { DB.exec('UPDATE parcelas SET valor=?, data=? WHERE id=?', [r.abs, r.data, r.vinc.pid]); const l = DB.um('SELECT parcelas, valor FROM lancamentos WHERE id=?', [r.vinc.id]); DB.exec('UPDATE lancamentos SET chave_importacao=?, pendente=0' + (l && l.parcelas <= 1 ? ', valor=?, data=?' : '') + ' WHERE id=?', l && l.parcelas <= 1 ? [r.chave, r.abs, r.data, r.vinc.id] : [r.chave, r.vinc.id]); DB.exec('UPDATE parcelas SET pendente=0 WHERE lancamento_id=?', [r.vinc.id]); }
-        else { confirmarLancBD(r.vinc.id, { valor: r.abs, data: r.data, conta_id: id }); DB.exec('UPDATE lancamentos SET chave_importacao=? WHERE id=?', [r.chave, r.vinc.id]); }
+        else { confirmarLancBD(r.vinc.id, { valor: r.abs, data: r.data, conta_id: id }); DB.exec("UPDATE lancamentos SET chave_importacao=?, forma=CASE WHEN forma='dinheiro' THEN 'transferencia' ELSE forma END WHERE id=?", [r.chave, r.vinc.id]); }   // dinheiro depositado no banco: deixa de aparecer como "Dinheiro"
         continue;
       }
       const desc = String(r.desc).trim().slice(0, 120);
