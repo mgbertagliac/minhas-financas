@@ -126,7 +126,7 @@ function faturaQueVenceEm(c, mes) { return c.dia_vencimento <= c.dia_fechamento 
 
 /* ---------- acesso a dados ---------- */
 /* desenho (ícone) de cada categoria */
-const ICONE_CAT = { 'alimentacao': 'bi-cup-hot', 'mercado': 'bi-cart3', 'moradia': 'bi-house-door', 'contas da casa': 'bi-lightning-charge', 'transporte': 'bi-bus-front', 'veiculos': 'bi-car-front',
+const ICONE_CAT = { 'ajuste de saldo': 'bi-sliders', 'alimentacao': 'bi-cup-hot', 'mercado': 'bi-cart3', 'moradia': 'bi-house-door', 'contas da casa': 'bi-lightning-charge', 'transporte': 'bi-bus-front', 'veiculos': 'bi-car-front',
   'saude': 'bi-heart-pulse', 'plano de saude': 'bi-shield-plus', 'plano odontologico': 'bi-emoji-smile', 'consultas': 'bi-clipboard2-pulse', 'exames': 'bi-droplet-half', 'hospital': 'bi-hospital', 'cirurgias': 'bi-bandaid', 'procedimentos': 'bi-heart-pulse', 'dentista': 'bi-emoji-smile', 'farmacia': 'bi-capsule', 'educacao': 'bi-mortarboard', 'lazer': 'bi-film', 'compras': 'bi-bag', 'assinaturas': 'bi-collection-play', 'renegociacao': 'bi-arrow-left-right', 'juros e encargos': 'bi-percent',
   'taxas e iof': 'bi-receipt', 'impostos e taxas': 'bi-bank2', 'outros': 'bi-three-dots', 'salario': 'bi-briefcase', 'aluguel recebido': 'bi-key', 'beneficios (vr/va)': 'bi-basket2', 'adiantamento / vale': 'bi-skip-forward',
   '13º salario e ferias': 'bi-gift', 'horas extras e comissoes': 'bi-clock-history', 'renda extra': 'bi-plus-circle', 'reembolso': 'bi-arrow-return-left',
@@ -334,7 +334,8 @@ function telaPainel() {
   const fats = cs.map(c => ({ c, ...infoFatura(c, faturaQueVenceEm(c, M)) }));
   const totFat = r2(fats.reduce((a, f) => a + f.caixa, 0)), fatPaga = r2(fats.reduce((a, f) => a + Math.min(f.caixa, Math.max(0, f.pago || 0)), 0));
   const despesas = r2(despConta + totFat), pagoMes = r2(despOk + fatPaga), aPagar = r2(despesas - pagoMes);
-  const resultado = r2(receitas - despesas), emCaixa = r2(recOk - pagoMes);
+  const ajMes = r2(DB.valor("SELECT COALESCE(SUM(a.valor),0) FROM ajustes_saldo a JOIN contas c ON c.id=a.conta_id WHERE c.tipo<>'Benefício' AND substr(a.data,1,7)=?", [M]));
+  const resultado = r2(receitas - despesas + ajMes), emCaixa = r2(recOk - pagoMes + ajMes);
   const movVale = {}; DB.todos(`SELECT c.id, c.nome, c.banco, p.tipo, p.pendente, p.valor FROM parcelas p JOIN contas c ON c.id=p.conta_id WHERE p.origem='conta' AND c.tipo='Benefício' AND substr(p.data,1,7)=?`, [M]).forEach(x => {
     const k = valeDe(x), o = movVale[k] = movVale[k] || { rec: 0, uso: 0 };
     if (x.tipo === 'R') o.rec = r2(o.rec + x.valor); else if (!x.pendente) o.uso = r2(o.uso + x.valor);
@@ -375,6 +376,7 @@ function telaPainel() {
           ${recPend > 0 ? `<div class="dest-falta">falta confirmar ${dinheiro(recPend)}</div>` : ''}</div>
         <div><div class="d-flex justify-content-between"><span><i class="bi bi-arrow-up-circle"></i> Pago</span><b>${dinheiro(pagoMes)} <small>de ${dinheiro(despesas)}</small></b></div>${barra(pagoMes, despesas, '#e8590c')}
           ${aPagar > 0 ? `<div class="dest-falta">falta pagar ${dinheiro(aPagar)}</div>` : ''}</div>
+        ${ajMes ? `<div class="d-flex justify-content-between"><span><i class="bi bi-sliders"></i> Ajuste de saldo</span><b>${ajMes > 0 ? '+' : '−'} ${dinheiro(Math.abs(ajMes))}</b></div>` : ''}
         <div class="d-flex justify-content-between dest-caixa"><span>Até agora no mês</span><b class="${emCaixa < 0 ? 'neg' : ''}">${emCaixa >= 0 ? '+' : '−'} ${dinheiro(Math.abs(emCaixa))}</b></div>
         ${Object.keys(VALES).filter(k => movVale[k]).map(k => `<div class="dest-vr"><i class="bi ${VALES[k].ic}"></i> <b>${VALES[k].curto}</b> (à parte): recarga ${dinheiro(movVale[k].rec)} · usado ${dinheiro(movVale[k].uso)}</div>`).join('')}
       </div>
@@ -442,9 +444,12 @@ function movimentosDoMes(M) {
       WHERE p.origem='cartao' AND p.cartao_id=? AND p.fatura=?`, [c.id, faturaQueVenceEm(c, M)])
       .forEach(p => rows.push({ ...p, conta_nome: c.nome }));
   });
+  DB.todos("SELECT a.id, a.conta_id, a.data, a.valor, a.observacao, c.nome conta_nome FROM ajustes_saldo a JOIN contas c ON c.id=a.conta_id WHERE substr(a.data,1,7)=?", [M])
+    .forEach(a => rows.push({ id: -a.id, ajuste: true, ajuste_conta: a.conta_id, tipo: a.valor >= 0 ? 'R' : 'D', valor: Math.abs(a.valor), data: a.data, descricao: 'Ajuste de saldo' + (a.observacao ? ' – ' + a.observacao : ''), cat_nome: 'Ajuste de saldo', forma_nome: 'fora de receitas e despesas', conta_nome: a.conta_nome, pendente: 0 }));
   return rows.sort((a, b) => b.data.localeCompare(a.data) || b.id - a.id);
 }
 function iconeForma(p) {
+  if (p.ajuste) return 'bi-sliders';
   if (p.renegociacao_id) return 'bi-arrow-repeat';
   return { debito: 'bi-bank', pix: 'bi-qr-code', pix_parcelado: 'bi-qr-code', dinheiro: 'bi-cash-coin', transferencia: 'bi-arrow-left-right', beneficio: 'bi-basket2', credito: 'bi-credit-card', credito_parcelado: 'bi-credit-card-2-back', pix_credito: 'bi-qr-code-scan' }[p.forma] || 'bi-dot';
 }
@@ -454,19 +459,20 @@ function telaLancamentos() {
   const q = V.busca.trim().toLowerCase();
   if (q) rows = rows.filter(p => (p.descricao + ' ' + (p.cat_nome || '') + ' ' + (p.conta_nome || '') + ' ' + (p.forma_nome || '')).toLowerCase().includes(q));
   const conf = rows.filter(p => !p.pendente), pend = rows.filter(p => p.pendente);
-  const fl = V.fLanc || 'todos', FILTROS = [['todos', 'Todos', 'bi-list-ul', '#3d9bd6', () => true], ['D', 'Despesas', 'bi-arrow-up-circle', '#e03131', p => p.tipo === 'D'], ['R', 'Receitas', 'bi-arrow-down-circle', '#2f9e44', p => p.tipo === 'R'], ['pend', 'A confirmar', 'bi-hourglass-split', '#f08c00', p => p.pendente], ['cartao', 'Cartão', 'bi-credit-card', '#7048e8', p => !!p.fatura]];
+  const fl = V.fLanc || 'todos', FILTROS = [['todos', 'Todos', 'bi-list-ul', '#3d9bd6', () => true], ['D', 'Despesas', 'bi-arrow-up-circle', '#e03131', p => p.tipo === 'D' && !p.ajuste], ['R', 'Receitas', 'bi-arrow-down-circle', '#2f9e44', p => p.tipo === 'R' && !p.ajuste], ['pend', 'A confirmar', 'bi-hourglass-split', '#f08c00', p => p.pendente], ['cartao', 'Cartão', 'bi-credit-card', '#7048e8', p => !!p.fatura]];
   const filtroF = (FILTROS.find(x => x[0] === fl) || FILTROS[0])[4], visiveis = rows.filter(filtroF);
   const DIAS_SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
   let diaAnt = '';
   const linhaL = p => { const d = p.data, sep = d !== diaAnt ? (() => { diaAnt = d; const dt = pd(d), tot = r2(visiveis.filter(x => x.data === d && !x.pendente).reduce((a, x) => a + (x.tipo === 'R' ? x.valor : -x.valor), 0)); return `<div class="dia-sep"><span><b>${d.slice(8, 10)}</b> ${DIAS_SEM[dt.getDay()]}${d === HOJE ? ' · hoje' : ''}</span><span class="${tot < 0 ? '' : 'pos'}">${tot ? (tot > 0 ? '+ ' : '− ') + dinheiro(Math.abs(tot)) : ''}</span></div>`; })() : '';
     const cat = p.cat_nome || 'Sem categoria';
-    return sep + `<div class="lanc clicavel ${p.pendente ? 'pendente' : ''}" style="--cc:${corCategoria(cat)}" data-acao="${p.lancamento_id ? 'editarLancamento' : 'abrirFatura'}" data-id="${p.lancamento_id || p.cartao_id || ''}" data-k="${p.fatura || ''}">
+    return sep + `<div class="lanc clicavel ${p.pendente ? 'pendente' : ''}" style="--cc:${corCategoria(cat)}" data-acao="${p.ajuste ? 'ajustarSaldo' : p.lancamento_id ? 'editarLancamento' : 'abrirFatura'}" data-id="${p.ajuste ? p.ajuste_conta : p.lancamento_id || p.cartao_id || ''}" data-k="${p.fatura || ''}">
       <span class="lanc-ic"><i class="bi ${iconeCategoria(cat)}"></i><span class="lanc-forma"><i class="bi ${iconeForma(p)}"></i></span></span>
       <div class="meio"><div class="t${p.pendente ? ' t-pend' : ''}"><span class="t-txt">${esc(p.descricao)}</span>${p.pendente ? '<span class="status st-pend"><i class="bi bi-hourglass-split"></i><span class="st-rot"> A confirmar</span></span>' : ''}</div>
         <div class="mini text-truncate"><span class="lanc-cat">${esc(cat)}</span> · ${esc(p.renegociacao_id ? (p.reneg_tipo === 'rotativo' ? 'Rotativo' : 'Renegociação') : (p.forma_nome || ''))}${p.conta_nome ? ' · ' + esc(p.conta_nome) : ''}${p.fatura ? ' · fatura ' + rotMes(p.fatura) : ''}</div></div>
       <div class="valor ${p.tipo === 'R' ? 'pos' : ''}">${p.tipo === 'R' ? '+' : '−'} ${dinheiro(p.valor)}</div></div>`; };
-  const rec = r2(conf.filter(p => p.tipo === 'R').reduce((a, p) => a + p.valor, 0));
-  const des = r2(conf.filter(p => p.tipo === 'D').reduce((a, p) => a + p.valor, 0));
+  const rec = r2(conf.filter(p => p.tipo === 'R' && !p.ajuste).reduce((a, p) => a + p.valor, 0));
+  const des = r2(conf.filter(p => p.tipo === 'D' && !p.ajuste).reduce((a, p) => a + p.valor, 0));
+  const aj = r2(conf.filter(p => p.ajuste).reduce((a, p) => a + (p.tipo === 'R' ? p.valor : -p.valor), 0)), sal = r2(rec - des + aj);
   return `
   <div class="mb-3">
     <h1 class="h4 fw-bold mb-0">Lançamentos de ${rotMesLongo(M)}</h1>
@@ -479,7 +485,7 @@ function telaLancamentos() {
   <div class="row g-3 mb-3">
     <div class="col-4"><div class="kpi kpi-ic" style="--kc:var(--mf-pos)"><i class="bi bi-arrow-down-circle-fill kpi-i"></i><span>Receitas</span><b class="pos">${dinheiro(rec)}</b></div></div>
     <div class="col-4"><div class="kpi kpi-ic" style="--kc:var(--mf-neg)"><i class="bi bi-arrow-up-circle-fill kpi-i"></i><span>Despesas</span><b class="neg">${dinheiro(des)}</b></div></div>
-    <div class="col-4"><div class="kpi kpi-ic" style="--kc:${rec - des < 0 ? 'var(--mf-neg)' : '#3d9bd6'}"><i class="bi bi-wallet2 kpi-i"></i><span>Saldo</span><b class="${rec - des < 0 ? 'neg' : 'pos'}">${dinheiro(rec - des)}</b></div></div>
+    <div class="col-4"><div class="kpi kpi-ic" style="--kc:${sal < 0 ? 'var(--mf-neg)' : '#3d9bd6'}"><i class="bi bi-wallet2 kpi-i"></i><span>Saldo</span><b class="${sal < 0 ? 'neg' : 'pos'}">${dinheiro(sal)}</b>${aj ? `<span class="kpi-aj"><i class="bi bi-sliders"></i> inclui ajuste ${aj > 0 ? '+' : '−'} ${dinheiro(Math.abs(aj))}</span>` : ''}</div></div>
   </div>
   ${pend.length ? `<div class="aviso-pend mb-2"><i class="bi bi-hourglass-split"></i> ${pend.length === 1 ? '1 lançamento a confirmar' : pend.length + ' lançamentos a confirmar'} — fora dos totais e do saldo até você confirmar.</div>` : ''}
   <div class="chips-saude mb-3">${FILTROS.map(([k, rot, ic, cor, fn]) => { const n = rows.filter(fn).length; return k !== 'todos' && !n ? '' : `<button type="button" class="chip-saude ${k === fl ? 'ativo' : ''}" style="--ac:${cor}" data-acao="fLanc" data-id="${k}"><i class="bi ${ic}"></i>${rot}<small>${n}</small></button>`; }).join('')}</div>
@@ -998,7 +1004,7 @@ function abrirLancamento(id, padrao = {}) {
       pintarChips();
     };
     aoMudar(atualizar);
-    f.data.addEventListener('change', () => { if (!l) f.primeira_parcela.value = addMData(f.data.value || HOJE, 1); });
+    { let dataAnt = f.data.value; f.data.addEventListener('change', () => { if (!l || f.primeira_parcela.value === addMData(dataAnt || HOJE, 1)) f.primeira_parcela.value = addMData(f.data.value || HOJE, 1); dataAnt = f.data.value; }); }   // na edição também acompanha, se a 1ª parcela estava no padrão
     atualizar();
     const bx = $('#btnExcluir');
     if (bx) bx.onclick = async () => {
@@ -1892,7 +1898,9 @@ function gerarAssinaturas() {
   const as = DB.todos('SELECT * FROM assinaturas WHERE ativo=1');
   // fixo alterado (dia do vencimento, valor, conta…): o que ainda está "a confirmar" é refeito com os dados novos
   for (const a of as) {
-    DB.todos('SELECT id, data, fixo_ref FROM lancamentos WHERE assinatura_id=? AND pendente=1', [a.id]).forEach(l => {
+    // além do "a confirmar": fixo no cartão deste mês em diante, se a fatura ainda não foi paga
+    const doCartao = FORMAS_CARTAO.includes(a.forma) ? DB.todos("SELECT l.id, l.data, l.fixo_ref FROM lancamentos l WHERE l.assinatura_id=? AND l.pendente=0 AND l.data>=? AND NOT EXISTS (SELECT 1 FROM parcelas p JOIN pagamentos_fatura g ON g.cartao_id=p.cartao_id AND g.fatura=p.fatura WHERE p.lancamento_id=l.id)", [a.id, ym(HOJE) + '-01']) : [];
+    [...DB.todos('SELECT id, data, fixo_ref FROM lancamentos WHERE assinatura_id=? AND pendente=1', [a.id]), ...doCartao].forEach(l => {
       let comp, velho;
       if (l.fixo_ref) { comp = l.fixo_ref.split('#')[0]; velho = l.fixo_ref.slice(comp.length + 1) !== refFixo(a); }
       else { comp = l.data.slice(0, 7); const d = dataRecorrente(a, comp); velho = d.slice(0, 7) === comp && d !== l.data; }
@@ -1973,7 +1981,7 @@ const linhaBeneficio = (b = {}) => `<div class="parte item-ben ben-card" data-ai
     <div class="ben-op"><label class="form-label">Operadora</label><select class="form-select" name="ben_op">${empresasBenef().map(o => `<option ${o === (b.operadora || 'Pluxee') ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></div>
     <div class="ben-uso"><label class="form-label">Uso</label><select class="form-select" name="ben_uso">${[...USOS_BENEFICIO, 'Transporte'].map(u => `<option ${u === (b.uso || 'Refeição') ? 'selected' : ''}>${u}</option>`).join('')}</select></div>
     <div class="ben-val"><label class="form-label">Valor por mês</label>${campoM('dinheiro', 'ben_valor', b.valor ?? '')}</div>
-    <div class="ben-dia"><label class="form-label">Cai no dia útil</label>${campoM('int', 'ben_dia', b.dia ?? 1, 'data-min="1" data-max="23" maxlength="2"')}</div>
+    <div class="ben-dia"><label class="form-label">Cai no dia</label><div class="ben-dia-g">${campoM('int', 'ben_dia', b.dia ?? 1, 'data-min="1" data-max="31" maxlength="2"')}<select class="form-select" name="ben_tipo_dia" title="Dia do mês ou dia útil"><option value="mes" ${b.id && b.dia_util ? '' : 'selected'}>do mês</option><option value="util" ${b.id && b.dia_util ? 'selected' : ''}>º dia útil</option></select></div></div>
     <div class="ben-rem"><button type="button" class="btn btn-outline-danger btn-sm rem-ben" aria-label="Remover benefício" title="Remover benefício"><i class="bi bi-trash"></i><span class="ben-rem-txt"> Remover</span></button></div>
   </div></div>`;
 const planosDaEmpresa = id => DB.todos("SELECT * FROM planos_saude WHERE ativo=1 AND empresa_id=? AND (pagador='empresa' OR (pagador='eu' AND pagamento='folha')) ORDER BY tipo DESC", [id]);
@@ -2086,7 +2094,7 @@ function abrirEmpresa(id, padrao = {}) {
     if (L.bruto > 0 && !emDinheiro && !contaId) { $('#erro').textContent = 'Escolha a conta onde recebe.'; return false; }
     const dia = Math.min(31, Math.max(1, int(f.dia.value) || 1)), diaUtil = f.dia_util.value === '1' ? 1 : 0;
     if (diaUtil && dia > 23) { $('#erro').textContent = 'Um mês tem no máximo 23 dias úteis.'; return false; }
-    const bensF = c.ben ? [...f.querySelectorAll('.item-ben')].map(r => ({ aid: Number(r.dataset.aid) || null, conta: Number(r.dataset.conta) || null, op: r.querySelector('[name=ben_op]').value, uso: r.querySelector('[name=ben_uso]').value, valor: r2(num(r.querySelector('[name=ben_valor]').value)), dia: Math.min(23, Math.max(1, int(r.querySelector('[name=ben_dia]').value) || 1)) })).filter(b => b.valor > 0) : [];
+    const bensF = c.ben ? [...f.querySelectorAll('.item-ben')].map(r => ({ aid: Number(r.dataset.aid) || null, conta: Number(r.dataset.conta) || null, op: r.querySelector('[name=ben_op]').value, uso: r.querySelector('[name=ben_uso]').value, valor: r2(num(r.querySelector('[name=ben_valor]').value)), util: r.querySelector('[name=ben_tipo_dia]').value === 'util', dia: Math.min(r.querySelector('[name=ben_tipo_dia]').value === 'util' ? 23 : 31, Math.max(1, int(r.querySelector('[name=ben_dia]').value) || 1)) })).filter(b => b.valor > 0) : [];
     let eid = id;
     await DB.transacao(() => {
       const pe = [nome, docFmt, f.cargo.value.trim() || null, int(f.jornada.value) || 220, v, c.pj ? num(f.imposto_pct.value) : null];
@@ -2119,7 +2127,7 @@ function abrirEmpresa(id, padrao = {}) {
         }
         registrarExtra('empresas_extra', b.op, EMPRESAS_BENEFICIO);
         DB.exec("UPDATE contas SET benef_pagador='empresa', benef_empresa_id=? WHERE id=?", [eid, cid]); // o cartão fica ligado à empresa
-        const d = { tipo: 'R', descricao: USO_DESC[b.uso] || 'Benefício ' + b.uso, fonte: nome, valor: b.valor, forma: 'beneficio', conta_id: cid, dia: b.dia, dia_util: 1,
+        const d = { tipo: 'R', descricao: USO_DESC[b.uso] || 'Benefício ' + b.uso, fonte: nome, valor: b.valor, forma: 'beneficio', conta_id: cid, dia: b.dia, dia_util: b.util ? 1 : 0,
           categoria_id: catId('Benefícios (VR/VA)'), ativo: 1, periodo: 'mensal', empresa_id: eid };
         if (b.aid) { upsert(b.aid, d); manter.add(b.aid); }
         else { d.inicio = ym(HOJE); upsert(null, d); manter.add(DB.valor('SELECT MAX(id) FROM assinaturas')); }

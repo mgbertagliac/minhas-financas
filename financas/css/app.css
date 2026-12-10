@@ -1177,3 +1177,7 @@ body.modal-open #avisos{top:0;bottom:auto!important}
 .aj-prev{padding:.65rem .85rem;border-radius:12px;background:#e7f5ff;border:1px solid #a5d8ff;font-size:.9rem}
 .aj-linha{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.3rem 0;border-bottom:1px dashed var(--mf-linha);font-size:.88rem}
 .aj-linha span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ben-dia-g{display:grid;grid-template-columns:64px 1fr;gap:.35rem}
+.ben-dia-g .form-select{padding-left:.5rem;padding-right:1.6rem;background-position:right .4rem center}
+@container (min-width:640px){.ben-grade{grid-template-columns:1.2fr 1fr 1fr 1.5fr 44px}}
+.kpi-aj{display:block;font-size:.72rem;color:var(--bs-secondary-color);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
